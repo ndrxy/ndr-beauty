@@ -1,0 +1,20 @@
+
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ndr-beauty",
+  "compatibility_date": "2026-12-18",
+  "assets": {
+    "not_found_handling": "single-page-application"
+  },
+  "vars": {
+    "APP_ENV": "production"
+  },
+  "env": {
+    "staging": {
+      "name": "ndr-beauty-staging",
+      "vars": {
+        "APP_ENV": "staging"
+      }
+    }
+  }
+}
