@@ -12,14 +12,8 @@ app.get("/api/health", (c) => {
   });
 });
 
-app.notFound((c) => {
-  return c.json(
-    {
-      ok: false,
-      error: "API endpoint not found"
-    },
-    404
-  );
+app.all("*", async (c) => {
+  return c.env.ASSETS.fetch(c.req.raw);
 });
 
 app.onError((error, c) => {
