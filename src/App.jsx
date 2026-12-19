@@ -889,7 +889,7 @@ function Storefront() {
     } finally { setCheckoutBusy(false); }
   }
 
-  return <main className="app">
+  return <main className="app storefront">
     <div className="announcement">تجربه‌ای خاص از خرید محصولات زیبایی</div>
     <header className="site-header">
       <Brand />
