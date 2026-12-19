@@ -9,7 +9,8 @@ const perPage = 100;
 async function get(url) {
   const response = await fetch(url, {
     headers: { "User-Agent": userAgent, "Accept": "application/json, application/xml, */*" },
-    redirect: "follow"
+    redirect: "follow",
+    signal: AbortSignal.timeout(25000)
   });
   if (!response.ok) throw new Error(`Supplier request failed: HTTP ${response.status} at ${url}: ${(await response.text()).slice(0, 400)}`);
   return response;
