@@ -331,7 +331,7 @@ function AdminDashboard() {
   useEffect(() => { load(); }, []);
 
   function downloadCsvTemplate() {
-    const csv = "\\uFEFFname;categories;brands;sku;purchase_price;images;description\\n";
+    const csv = "\uFEFFname;categories;brands;sku;purchase_price;images;description\n";
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
