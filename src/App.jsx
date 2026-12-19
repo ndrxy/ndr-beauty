@@ -368,7 +368,7 @@ function AdminDashboard() {
               <span>تاریخ ارسال: {new Date(receipt.created_at * 1000).toLocaleString("fa-IR")}</span>
               {receipt.review_note && <span>یادداشت: {receipt.review_note}</span>}
             </div>
-            {receipt.data_base64 && <a className="receipt-image-link" href={`data:${receipt.content_type};base64,${receipt.data_base64}`} target="_blank" rel="noreferrer"><img src={`data:${receipt.content_type};base64,${receipt.data_base64}`} alt={`رسید پرداخت سفارش ${receipt.order_number}`} loading="lazy" /></a>}
+            <a className="receipt-image-link" href={`/api/admin/receipts/${encodeURIComponent(receipt.id)}/image`} target="_blank" rel="noreferrer"><img src={`/api/admin/receipts/${encodeURIComponent(receipt.id)}/image`} alt={`رسید پرداخت سفارش ${receipt.order_number}`} loading="lazy" /></a>
             {receipt.status === "pending" && <div className="receipt-actions">
               <button className="primary-button" type="button" onClick={() => reviewReceipt(receipt.id, "approved")}>تأیید پرداخت</button>
               <button className="danger-button" type="button" onClick={() => reviewReceipt(receipt.id, "rejected")}>رد رسید</button>
