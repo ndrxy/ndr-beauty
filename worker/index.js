@@ -264,11 +264,63 @@ async function handleApi(request, env, url) {
   }
 
   const productMatch = pathname.match(new RegExp("^/api/admin/products/([^/]+)$"));
-  const knownAdminRoute = pathname === "/api/admin/products" || Boolean(productMatch);
+  const orderMatch = pathname.match(new RegExp("^/api/admin/orders/([^/]+)$"));
+  const knownAdminRoute =
+    pathname === "/api/admin/products" ||
+    pathname === "/api/admin/dashboard" ||
+    pathname === "/api/admin/orders" ||
+    pathname === "/api/admin/customers" ||
+    Boolean(productMatch) ||
+    Boolean(orderMatch);
   if (!knownAdminRoute) return error(404, "API endpoint not found");
 
   const adminUser = await currentUser(request, env);
   if (!adminUser || adminUser.role !== "admin") return error(403, "دسترسی مدیر لازم است.");
+
+  if (method === "GET" && pathname === "/api/admin/dashboard") {
+    const [products, customers, orders, revenue, lowStock] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS count FROM products WHERE is_active = 1").first(),
+      env.DB.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'customer' AND is_active = 1").first(),
+      env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first(),
+      env.DB.prepare("SELECT COALESCE(SUM(total_toman), 0) AS total FROM orders WHERE status IN ('paid','processing','shipped','delivered')").first(),
+      env.DB.prepare("SELECT COUNT(*) AS count FROM products WHERE is_active = 1 AND stock_quantity <= 5").first()
+    ]);
+    const statusRows = await env.DB.prepare("SELECT status, COUNT(*) AS count FROM orders GROUP BY status").all();
+    return json({
+      ok: true,
+      stats: {
+        activeProducts: products?.count || 0,
+        customers: customers?.count || 0,
+        orders: orders?.count || 0,
+        confirmedRevenueToman: revenue?.total || 0,
+        lowStockProducts: lowStock?.count || 0,
+        ordersByStatus: statusRows.results || []
+      }
+    });
+  }
+
+  if (method === "GET" && pathname === "/api/admin/orders") {
+    const result = await env.DB.prepare(
+      `SELECT o.id, o.order_number, o.customer_name, o.customer_phone, o.total_toman,
+              o.status, o.created_at, o.updated_at,
+              (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id) AS item_count,
+              (SELECT COUNT(*) FROM payment_receipts r WHERE r.order_id = o.id AND r.status = 'pending') AS pending_receipts
+       FROM orders o ORDER BY o.created_at DESC LIMIT 300`
+    ).all();
+    return json({ ok: true, orders: result.results || [] });
+  }
+
+  if (method === "GET" && pathname === "/api/admin/customers") {
+    const result = await env.DB.prepare(
+      `SELECT u.id, u.full_name, u.phone, u.created_at,
+              COUNT(o.id) AS order_count,
+              COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','delivered') THEN o.total_toman ELSE 0 END), 0) AS confirmed_spend_toman
+       FROM users u LEFT JOIN orders o ON o.user_id = u.id
+       WHERE u.role = 'customer' AND u.is_active = 1
+       GROUP BY u.id ORDER BY u.created_at DESC LIMIT 500`
+    ).all();
+    return json({ ok: true, customers: result.results || [] });
+  }
 
   if (method === "GET" && pathname === "/api/admin/products") {
     const result = await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC LIMIT 500").all();
@@ -333,6 +385,23 @@ async function handleApi(request, env, url) {
     values.push(Math.floor(Date.now() / 1000), decodeURIComponent(productMatch[1]));
     const result = await env.DB.prepare(`UPDATE products SET ${sets.join(", ")} WHERE id = ?`).bind(...values).run();
     if (!result.meta.changes) return error(404, "محصول پیدا نشد.");
+    return json({ ok: true });
+  }
+
+  if (orderMatch && method === "PATCH") {
+    const body = await readJson(request);
+    const allowedStatuses = new Set(["payment_review", "processing", "shipped", "delivered", "cancelled", "refunded"]);
+    const status = String(body?.status || "");
+    if (!allowedStatuses.has(status)) return error(400, "وضعیت سفارش معتبر نیست.");
+    const orderId = decodeURIComponent(orderMatch[1]);
+    const now = Math.floor(Date.now() / 1000);
+    const result = await env.DB.prepare(
+      "UPDATE orders SET status = ?, updated_at = ? WHERE id = ?"
+    ).bind(status, now, orderId).run();
+    if (!result.meta.changes) return error(404, "سفارش پیدا نشد.");
+    await env.DB.prepare(
+      "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, ?, 'order', ?, ?, ?)"
+    ).bind(adminUser.id, "order_status_changed", orderId, JSON.stringify({ status }), now).run();
     return json({ ok: true });
   }
 
