@@ -20,6 +20,35 @@ describe("NDR BEAUTY Worker API", () => {
     expect(response.headers.get("Strict-Transport-Security")).toContain("max-age=31536000");
   });
 
+  it("converts approved supplier images to cached WebP", async () => {
+    const originalFetch = globalThis.fetch;
+    const upstream = new Response("webp-image-bytes", {
+      status: 200,
+      headers: { "Content-Type": "image/webp" }
+    });
+    const mockedFetch = vi.fn(async () => upstream);
+    vi.stubGlobal("fetch", mockedFetch);
+    try {
+      const source = "https://stararayeshi.com/wp-content/uploads/product.jpg";
+      const response = await call(`/image?src=${encodeURIComponent(source)}&w=640`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Content-Type")).toBe("image/webp");
+      expect(response.headers.get("Cache-Control")).toContain("max-age=31536000");
+      expect(mockedFetch).toHaveBeenCalledWith(source, {
+        cf: { image: { width: 640, fit: "scale-down", format: "webp", quality: 80 } }
+      });
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
+  it("rejects unapproved image origins and unsupported image widths", async () => {
+    const foreign = await call(`/image?src=${encodeURIComponent("https://evil.example/image.jpg")}&w=640`);
+    const invalidWidth = await call(`/image?src=${encodeURIComponent("https://stararayeshi.com/wp-content/uploads/x.jpg")}&w=123`);
+    expect(foreign.status).toBe(403);
+    expect(invalidWidth.status).toBe(400);
+  });
+
   it("returns JSON 404 for unknown API routes", async () => {
     const response = await call("/api/unknown");
     const data = await response.json();
