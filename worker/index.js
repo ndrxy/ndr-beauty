@@ -506,9 +506,10 @@ async function handleApi(request, env, url) {
     if (!receipt) return error(404, "رسید پیدا نشد.");
     if (receipt.status !== "pending") return error(409, "این رسید قبلاً بررسی شده است.");
     const now = Math.floor(Date.now() / 1000);
-    await env.DB.prepare(
+    const reviewed = await env.DB.prepare(
       "UPDATE payment_receipts SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'"
     ).bind(status, adminUser.id, reviewNote, now, receiptId).run();
+    if (!reviewed.meta.changes) return error(409, "این رسید هم‌زمان توسط مدیر دیگری بررسی شده است.");
     if (status === "approved") {
       await env.DB.prepare("UPDATE orders SET status = 'paid', updated_at = ? WHERE id = ? AND status = 'payment_review'")
         .bind(now, receipt.order_id).run();
