@@ -389,7 +389,7 @@ function AdminDashboard() {
         skipped += Number(result.skipped || 0);
         setImportProgress(`پردازش ${Math.min(offset + 50, rows.length).toLocaleString("fa-IR")} از ${rows.length.toLocaleString("fa-IR")} محصول...`);
       }
-      setNotice(`${imported.toLocaleString("fa-IR")} محصول وارد شد؛ ${skipped.toLocaleString("fa-IR")} مورد تکراری رد شد. همه محصولات جدید مخفی هستند و تا تعیین قیمت فروش نمایش داده نمی‌شوند.`);
+      setNotice(`${imported.toLocaleString("fa-IR")} محصول وارد شد؛ ${skipped.toLocaleString("fa-IR")} مورد تکراری رد شد. قیمت فروش محصولات دارای قیمت خرید با افزایش ۳۰۰٬۰۰۰ تومان ثبت شد؛ موارد بدون قیمت خرید مخفی ماندند.`);
       setImportFile(null);
       event.currentTarget.reset();
       await load();
