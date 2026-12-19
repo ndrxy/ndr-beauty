@@ -488,7 +488,7 @@ async function handleApi(request, env, url) {
       "UPDATE payment_receipts SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'"
     ).bind(status, adminUser.id, reviewNote, now, receiptId).run();
     if (status === "approved") {
-      await env.DB.prepare("UPDATE orders SET status = 'payment_review', updated_at = ? WHERE id = ?")
+      await env.DB.prepare("UPDATE orders SET status = 'paid', updated_at = ? WHERE id = ? AND status = 'payment_review'")
         .bind(now, receipt.order_id).run();
     } else {
       await env.DB.prepare("UPDATE orders SET status = 'pending_payment', updated_at = ? WHERE id = ? AND status = 'payment_review'")
@@ -663,14 +663,17 @@ async function handleApi(request, env, url) {
 
   if (orderMatch && method === "PATCH") {
     const body = await readJson(request);
-    const allowedStatuses = new Set(["payment_review", "processing", "shipped", "delivered", "cancelled", "refunded"]);
+    const allowedStatuses = new Set(["payment_review", "paid", "processing", "shipped", "delivered", "cancelled", "refunded"]);
     const status = String(body?.status || "");
     if (!allowedStatuses.has(status)) return error(400, "وضعیت سفارش معتبر نیست.");
     const orderId = decodeURIComponent(orderMatch[1]);
     const order = await env.DB.prepare("SELECT id, status, stock_deducted FROM orders WHERE id = ?").bind(orderId).first();
     if (!order) return error(404, "سفارش پیدا نشد.");
+    if (["processing", "shipped", "delivered"].includes(status) && !order.stock_deducted && order.status !== "paid") {
+      return error(409, "قبل از آماده‌سازی یا ارسال، پرداخت سفارش باید تأیید شود.");
+    }
     if (["shipped", "delivered"].includes(status) && !order.stock_deducted) {
-      return error(409, "برای ارسال سفارش، ابتدا پرداخت و موجودی آن باید تأیید شود.");
+      return error(409, "برای ارسال سفارش، ابتدا موجودی سفارش باید کسر شود.");
     }
     const now = Math.floor(Date.now() / 1000);
     const itemsResult = await env.DB.prepare(
