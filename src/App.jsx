@@ -155,30 +155,6 @@ function RegisterPage() {
   const [form, setForm] = useState({ fullName: "", phone: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  async function syncSupplierCatalogue() {
-    if (supplierSyncBusy) return;
-    setError(""); setNotice(""); setSupplierSyncBusy(true); setSupplierSyncProgress("اتصال به کاتالوگ استار آرایشی...");
-    let page = 1, imported = 0, skipped = 0, received = 0;
-    try {
-      while (page <= 100) {
-        const result = await request("/api/admin/products/import-supplier", {
-          method: "POST",
-          body: JSON.stringify({ page })
-        });
-        imported += Number(result.imported || 0);
-        skipped += Number(result.skipped || 0);
-        received += Number(result.received || 0);
-        setSupplierSyncProgress(`صفحه ${page.toLocaleString("fa-IR")} · ${received.toLocaleString("fa-IR")} محصول بررسی شد...`);
-        if (!result.hasMore) break;
-        page++;
-      }
-      if (page > 100) throw new Error("برای جلوگیری از اجرای نامحدود، همگام‌سازی پس از ۱۰۰ صفحه متوقف شد.");
-      setNotice(`همگام‌سازی تمام شد: ${imported.toLocaleString("fa-IR")} محصول جدید ثبت شد، ${skipped.toLocaleString("fa-IR")} مورد تکراری بود. قیمت فروش و موجودی صفر است؛ محصولات تا قیمت‌گذاری و فعال‌سازی مخفی می‌مانند. تصاویر و توضیحات منبع کپی نشده‌اند.`);
-      await load();
-    } catch (e) {
-      setError(e.message + (imported ? ` تا اینجا ${imported.toLocaleString("fa-IR")} محصول ثبت شده است.` : ""));
-    } finally { setSupplierSyncBusy(false); setSupplierSyncProgress(""); }
-  }
 
   function change(key, value) { setForm(current => ({ ...current, [key]: value })); }
   async function submit(event) {
@@ -362,6 +338,32 @@ function AdminDashboard() {
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
+
+  async function syncSupplierCatalogue() {
+    if (supplierSyncBusy) return;
+    setError(""); setNotice(""); setSupplierSyncBusy(true); setSupplierSyncProgress("اتصال به کاتالوگ استار آرایشی...");
+    let page = 1, imported = 0, skipped = 0, received = 0;
+    try {
+      while (page <= 100) {
+        const result = await request("/api/admin/products/import-supplier", {
+          method: "POST",
+          body: JSON.stringify({ page })
+        });
+        imported += Number(result.imported || 0);
+        skipped += Number(result.skipped || 0);
+        received += Number(result.received || 0);
+        setSupplierSyncProgress(`صفحه ${page.toLocaleString("fa-IR")} · ${received.toLocaleString("fa-IR")} محصول بررسی شد...`);
+        if (!result.hasMore) break;
+        page++;
+      }
+      if (page > 100) throw new Error("برای جلوگیری از اجرای نامحدود، همگام‌سازی پس از ۱۰۰ صفحه متوقف شد.");
+      setNotice(`همگام‌سازی تمام شد: ${imported.toLocaleString("fa-IR")} محصول جدید ثبت شد، ${skipped.toLocaleString("fa-IR")} مورد تکراری بود. قیمت فروش و موجودی صفر است؛ محصولات تا قیمت‌گذاری و فعال‌سازی مخفی می‌مانند. تصاویر و توضیحات منبع کپی نشده‌اند.`);
+      await load();
+    } catch (e) {
+      setError(e.message + (imported ? ` تا اینجا ${imported.toLocaleString("fa-IR")} محصول ثبت شده است.` : ""));
+    } finally { setSupplierSyncBusy(false); setSupplierSyncProgress(""); }
+  }
+
 
   function downloadCsvTemplate() {
     const csv = "\uFEFFname;categories;brands;sku;purchase_price;images;description\n";
