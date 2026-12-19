@@ -13,6 +13,55 @@ const request = async (url, options = {}) => {
   return data;
 };
 
+function parseCsv(text) {
+  const firstLine = text.split(/\r?\n/, 1)[0] || "";
+  const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  const input = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (quoted && char === '"' && input[i + 1] === '"') { field += '"'; i++; }
+    else if (char === '"') quoted = !quoted;
+    else if (!quoted && char === delimiter) { row.push(field.trim()); field = ""; }
+    else if (!quoted && (char === "\n" || char === "\r")) {
+      if (char === "\r" && input[i + 1] === "\n") i++;
+      row.push(field.trim()); field = "";
+      if (row.some(value => value !== "")) rows.push(row);
+      row = [];
+    } else field += char;
+  }
+  row.push(field.trim());
+  if (row.some(value => value !== "")) rows.push(row);
+  if (rows.length < 2) throw new Error("فایل CSV خالی است یا ردیفی برای واردکردن ندارد.");
+  const headers = rows.shift().map(value => value.toLowerCase().replace(/\s+/g, " ").trim());
+  const find = (...names) => headers.findIndex(header => names.includes(header));
+  const nameIndex = find("name", "product_name", "title", "نام", "نام محصول", "عنوان");
+  const categoryIndex = find("category", "دسته", "دسته بندی", "دسته‌بندی", "گروه");
+  if (nameIndex < 0 || categoryIndex < 0) throw new Error("ستون‌های نام محصول و دسته‌بندی در فایل پیدا نشد.");
+  const brandIndex = find("brand", "برند");
+  const skuIndex = find("sku", "code", "کد", "شناسه");
+  const costIndex = find("supplier_price", "cost", "cost_toman", "purchase_price", "قیمت خرید", "قیمت تأمین کننده", "قیمت تامین کننده");
+  const imageIndex = find("image_url", "image", "تصویر", "عکس", "لینک تصویر");
+  const descriptionIndex = find("description", "توضیحات", "شرح");
+  const toNumber = value => {
+    const digits = String(value || "").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g, "");
+    return digits ? Number(digits) : null;
+  };
+  return rows.map((values, index) => {
+    const get = column => column < 0 ? "" : (values[column] || "");
+    return {
+      name: get(nameIndex),
+      category: get(categoryIndex),
+      brand: get(brandIndex),
+      sku: get(skuIndex) || `STAR-${index + 1}`,
+      costToman: toNumber(get(costIndex)),
+      imageUrl: get(imageIndex),
+      description: get(descriptionIndex)
+    };
+  }).filter(row => row.name && row.category);
+}
+
 function Brand() {
   return <a className="brand" href="/" aria-label="NDR BEAUTY">
     <span className="brand-name">NDR BEAUTY</span>
