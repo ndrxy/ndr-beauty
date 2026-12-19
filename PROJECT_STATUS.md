@@ -20,8 +20,10 @@
 - [x] Admin bulk CSV import for supplier catalogues (50 rows per request, duplicate detection, WooCommerce-compatible columns).
 - [x] Direct paginated supplier catalogue sync and duplicate-safe import are available in the admin dashboard.
 - [x] All 965 supplier products are present in staging D1 with unique source URLs and categorized records.
-- [x] All 965 supplier products are inactive, have zero retail price and stock, and contain no copied supplier images/descriptions until pricing, inventory and image-use rights are confirmed.
-- [x] No fixed retail markup is applied automatically.
+- [x] All 965 supplier products are loaded in staging D1 with supplier URLs and product images.
+- [x] 963 products have supplier cost and a temporary retail price calculated as supplier cost + 300,000 Toman; 2 products without a valid supplier price remain hidden.
+- [x] 436 priced products are marked available with a conservative one-unit stock placeholder; 527 priced products reported out of stock remain visible but cannot be purchased.
+- [x] Storefront and admin product-list limits increased to include the full 965-product catalogue.
 - [x] Dashboard metrics, customer overview and order management.
 - [x] Store settings for shipping cost, bank details and support contact.
 - [x] Checkout creates orders using server-calculated product prices.
@@ -42,7 +44,7 @@
 - [ ] Static storefront assets are not yet deployed to the staging Worker; the CI build artifact is ready, but automated deployment is skipped because the GitHub repository secret is absent.
 - [ ] GitHub Actions secret `CLOUDFLARE_API_TOKEN` is missing; the deploy step currently skips rather than failing.
 - [ ] Cloudflare Worker secret `ADMIN_SETUP_KEY` is not configured; first admin setup remains disabled.
-- [ ] No admin account has been created in staging D1 yet; verified staging D1 has zero users, 965 inactive supplier products, zero orders, and no store settings.
+- [ ] No admin account has been created in staging D1 yet; verified staging D1 has zero users, 965 supplier products (963 priced and active), zero orders, and no store settings.
 - [x] Customer payment receipt upload with MIME signature checks and size limits.
 - [x] Private admin-only receipt image endpoint and manual approve/reject review UI.
 - [x] Approved receipts mark orders as paid and reserve stock; fulfillment transitions are validated server-side.
