@@ -471,7 +471,8 @@ async function handleApi(request, env, url) {
 
   if (method === "GET" && pathname === "/api/admin/orders") {
     const result = await env.DB.prepare(
-      `SELECT o.id, o.order_number, o.customer_name, o.customer_phone, o.total_toman,
+      `SELECT o.id, o.order_number, o.customer_name, o.customer_phone, o.shipping_address, o.postal_code,
+              o.subtotal_toman, o.shipping_toman, o.total_toman,
               o.status, o.created_at, o.updated_at,
               (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id) AS item_count,
               (SELECT COUNT(*) FROM payment_receipts r WHERE r.order_id = o.id AND r.status = 'pending') AS pending_receipts
