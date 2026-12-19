@@ -781,7 +781,7 @@ async function handleApi(request, env, url) {
       }
       if (name.length < 2 || name.length > 180 || category.length < 2 || category.length > 80 ||
           description.length > 5000 || brand.length > 80 || sku.length > 80 ||
-          !safeImageUrl || (cost !== null && (!Number.isSafeInteger(cost) || cost < 0 || cost > 100000000000))) {
+          !safeImageUrl || (cost !== null && (!Number.isSafeInteger(cost) || cost < 0 || cost > 99999700000))) {
         return error(400, "یکی از ردیف‌های فایل معتبر نیست؛ نام، دسته‌بندی، قیمت خرید و تصویر را بررسی کنید.");
       }
       normalized.push({ name, category, description, brand, sku, imageUrl, cost });
@@ -791,16 +791,19 @@ async function handleApi(request, env, url) {
       const id = crypto.randomUUID();
       const slugPart = row.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 70);
       const slug = `${id.slice(0, 8)}-${slugPart || "product"}`;
+      const validCost = row.cost !== null && row.cost > 0 ? row.cost : null;
+      const retailPrice = validCost === null ? 0 : validCost + 300000;
+      const isActive = validCost === null ? 0 : 1;
       return env.DB.prepare(
         `INSERT INTO products
          (id, name, slug, description, category, brand, sku, price_toman, compare_at_price_toman, cost_toman, stock_quantity, image_url, is_active, is_featured, created_at, updated_at)
-         SELECT ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 0, ?, 0, 0, ?, ?
-         WHERE NOT EXISTS (SELECT 1 FROM products WHERE name = ? COLLATE NOCASE AND brand = ? COLLATE NOCASE AND category = ? COLLATE NOCASE)`
-      ).bind(id, row.name, slug, row.description, row.category, row.brand, row.sku, row.cost, row.imageUrl, now, now, row.name, row.brand, row.category);
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?, ?, 0, ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM products WHERE sku = ? OR (name = ? COLLATE NOCASE AND brand = ? COLLATE NOCASE AND category = ? COLLATE NOCASE))`
+      ).bind(id, row.name, slug, row.description, row.category, row.brand, row.sku, retailPrice, validCost, row.imageUrl, isActive, now, now, row.sku, row.name, row.brand, row.category);
     });
     const results = await env.DB.batch(statements);
     const imported = results.reduce((sum, result) => sum + Number(result.meta?.changes || 0), 0);
-    return json({ ok: true, received: rows.length, imported, skipped: rows.length - imported, requiresPricing: imported });
+    return json({ ok: true, received: rows.length, imported, skipped: rows.length - imported, markupToman: 300000, autoPriced: normalized.filter(row => row.cost !== null && row.cost > 0).length, needsCost: normalized.filter(row => row.cost === null || row.cost === 0).length });
   }
 
   if (method === "POST" && pathname === "/api/admin/products") {
