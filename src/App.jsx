@@ -540,7 +540,7 @@ function AdminDashboard() {
       </section>
       <section className="admin-panel">
         <div className="panel-title"><h2>محصولات فروشگاه</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
-        {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+        {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>تصویر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
           {products.map(product => <tr key={product.id}>
             <td><strong>{product.name}</strong><small>{product.brand || "—"}</small></td>
             <td>{product.category}</td>
@@ -548,6 +548,7 @@ function AdminDashboard() {
             <td><input aria-label={`قیمت خرید ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.cost_toman ?? ""} onBlur={e => { const value = e.target.value === "" ? null : Number(e.target.value); if (value !== product.cost_toman) updateProduct(product.id, { costToman: value }); }} /></td>
             <td><input aria-label={`قیمت قبل از تخفیف ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.compare_at_price_toman ?? ""} onBlur={e => { const value = e.target.value === "" ? null : Number(e.target.value); if (value !== product.compare_at_price_toman) updateProduct(product.id, { compareAtPriceToman: value }); }} /></td>
             <td><input aria-label={`موجودی ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.stock_quantity} onBlur={e => { if (Number(e.target.value) !== product.stock_quantity) updateProduct(product.id, { stockQuantity: Number(e.target.value) }); }} /></td>
+            <td><input aria-label={`لینک تصویر ${product.name}`} className="table-input" type="url" defaultValue={product.image_url || ""} placeholder="https://" onBlur={e => { if (e.target.value !== (product.image_url || "")) updateProduct(product.id, { imageUrl: e.target.value }); }} /></td>
             <td>{Number(product.price_toman) === 0 ? "مخفی · نیازمند قیمت‌گذاری" : product.is_active ? "فعال" : "مخفی"}</td>
             <td><button className="danger-button" onClick={() => archiveProduct(product.id)}>مخفی‌کردن</button></td>
           </tr>)}
