@@ -228,9 +228,10 @@ function AdminSetupPage() {
     finally { setBusy(false); }
   }
 
-  return <AuthLayout title="راه‌اندازی مدیر" subtitle="این مرحله فقط یک بار و با کلید محرمانه راه‌اندازی انجام می‌شود." footer={<a href="/ahoraxy">بازگشت به ورود مدیریت</a>}>
+  return <AuthLayout title="راه‌اندازی مدیر" subtitle="نام کاربری مدیر ثابت است؛ رمز عبور را خودتان انتخاب می‌کنید. این مرحله فقط یک بار انجام می‌شود." footer={<a href="/ahoraxy">بازگشت به ورود مدیریت</a>}>
     <form className="auth-form" onSubmit={submit}>
-      <label>کلید محرمانه راه‌اندازی<input required type="password" autoComplete="off" value={setupKey} onChange={e => setSetupKey(e.target.value)} /></label>
+      <label>نام کاربری مدیر<input value="AhoraXY0" readOnly /></label>
+      <label>کلید یک‌بارمصرف راه‌اندازی<input required type="password" autoComplete="off" value={setupKey} onChange={e => setSetupKey(e.target.value)} /></label>
       <label>رمز عبور مدیر<input required type="password" maxLength="1024" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
       <label>تکرار رمز عبور<input required type="password" maxLength="1024" autoComplete="new-password" value={repeatPassword} onChange={e => setRepeatPassword(e.target.value)} /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
