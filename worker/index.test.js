@@ -117,4 +117,11 @@ describe("NDR BEAUTY Worker API", () => {
     const response = await call("/api/admin/bootstrap", { method: "POST" });
     expect(response.status).toBe(404);
   });
+
+  it("protects receipt metadata and image routes behind admin authorization", async () => {
+    const list = await call("/api/admin/receipts");
+    const image = await call("/api/admin/receipts/receipt-test/image");
+    expect(list.status).toBe(403);
+    expect(image.status).toBe(403);
+  });
 });
