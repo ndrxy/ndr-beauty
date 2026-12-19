@@ -620,6 +620,17 @@ async function handleApi(request, env, url) {
         if (!Number.isSafeInteger(value) || value < 0 || value > 100000000) return error(400, "هزینه ارسال معتبر نیست.");
       } else if (key === "visualBuilder") {
         if (!value || typeof value !== "object" || Array.isArray(value) || JSON.stringify(value).length > 12000) return error(400, "تنظیمات طراحی معتبر نیست.");
+        const allowedSections = new Set(["hero", "benefits", "categories", "products", "promo", "about"]);
+        const textLimits = { heading: 140, heroText: 500, announcement: 160, promoHeading: 140, promoText: 300, footerText: 200, menuHome: 40, menuShop: 40, menuAbout: 40, menuContact: 40 };
+        for (const [field, max] of Object.entries(textLimits)) if (value[field] !== undefined && (typeof value[field] !== "string" || value[field].length > max)) return error(400, "یکی از متن‌های سایت‌ساز معتبر نیست.");
+        if (value.accent !== undefined && !/^#[0-9a-fA-F]{6}$/.test(value.accent)) return error(400, "رنگ اصلی معتبر نیست.");
+        if (value.background !== undefined && !/^#[0-9a-fA-F]{6}$/.test(value.background)) return error(400, "رنگ پس‌زمینه معتبر نیست.");
+        if (value.fontFamily !== undefined && !["vazirmatn", "system", "serif"].includes(value.fontFamily)) return error(400, "فونت انتخابی معتبر نیست.");
+        if (value.fontScale !== undefined && (!Number.isFinite(value.fontScale) || value.fontScale < 0.9 || value.fontScale > 1.2)) return error(400, "اندازه فونت معتبر نیست.");
+        if (value.spacingScale !== undefined && (!Number.isFinite(value.spacingScale) || value.spacingScale < 0.8 || value.spacingScale > 1.3)) return error(400, "فاصله بخش‌ها معتبر نیست.");
+        if (value.heroImageUrl !== undefined && value.heroImageUrl !== "") { try { if (new URL(value.heroImageUrl).protocol !== "https:") return error(400, "تصویر بنر باید HTTPS باشد."); } catch { return error(400, "نشانی تصویر بنر معتبر نیست."); } }
+        if (value.sections !== undefined && (!Array.isArray(value.sections) || value.sections.length > 6 || value.sections.some(item => !allowedSections.has(item)))) return error(400, "ترتیب بخش‌های صفحه معتبر نیست.");
+        if (value.hidden !== undefined && (!Array.isArray(value.hidden) || value.hidden.some(item => !allowedSections.has(item)))) return error(400, "بخش‌های مخفی معتبر نیستند.");
       } else if (typeof value !== "string" || value.length > 300) {
         return error(400, "یکی از مقادیر تنظیمات معتبر نیست.");
       }
