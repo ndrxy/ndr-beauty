@@ -52,8 +52,21 @@ while (products.length < maxProducts) {
 if (!products.length) throw new Error("No public supplier products were returned.");
 if (totalPages && page < totalPages && products.length >= maxProducts) throw new Error("Catalog exceeds 5,000-product safety cap; partial import cancelled.");
 
-const output = { source: base, fetchedAt: new Date().toISOString(), reportedTotal, reportedPages: totalPages, productCount: products.length, products };
+const safeProducts = products.map(product => ({
+  name: String(product.name || "").trim(),
+  sku: String(product.sku || product.id || "").trim(),
+  permalink: (() => {
+    try {
+      const url = new URL(String(product.permalink || ""));
+      return url.protocol === "https:" && url.hostname === "stararayeshi.com" ? url.href : "";
+    } catch { return ""; }
+  })(),
+  categories: Array.isArray(product.categories)
+    ? product.categories.map(category => String(category?.name || "").trim()).filter(Boolean)
+    : []
+})).filter(product => product.name.length >= 2 && product.permalink);
+const output = { source: base, fetchedAt: new Date().toISOString(), reportedTotal, reportedPages: totalPages, productCount: safeProducts.length, products: safeProducts };
 await mkdir("catalog", { recursive: true });
 await writeFile("catalog/supplier-products.json", JSON.stringify(output, null, 2) + "\n");
-console.log(`Saved complete catalog snapshot: ${products.length} products.`);
-console.log("First product price metadata:", JSON.stringify(products[0]?.prices ?? null));
+console.log(`Saved catalogue metadata snapshot: ${safeProducts.length} products.`);
+console.log("Descriptions, images and prices were excluded from the snapshot.");
