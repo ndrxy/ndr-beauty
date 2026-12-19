@@ -308,18 +308,6 @@ function AdminDashboard() {
     try {
       await request(`/api/admin/receipts/${encodeURIComponent(id)}`, {
         method: "PATCH",
-        body: JSON.stringify({ status, reviewNote: status === "approved" ? "رسید تأیید شد." : "رسید تأیید نشد." })
-      });
-      setNotice(status === "approved" ? "رسید پرداخت تأیید شد؛ سفارش را برای آماده‌سازی تغییر وضعیت دهید." : "رسید رد شد.");
-      await load();
-    } catch (e) { setError(e.message); }
-  }
-
-  async function reviewReceipt(id, status) {
-    setError(""); setNotice("");
-    try {
-      await request(`/api/admin/receipts/${encodeURIComponent(id)}`, {
-        method: "PATCH",
         body: JSON.stringify({ status })
       });
       setNotice(status === "approved" ? "رسید تأیید شد و سفارش پرداخت‌شده ثبت شد." : "رسید رد شد.");
