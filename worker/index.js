@@ -269,7 +269,7 @@ async function handleApi(request, env, url) {
     const names = {
       store_name: "storeName", support_phone: "supportPhone", shipping_fee_toman: "shippingFeeToman",
       bank_name: "bankName", bank_owner: "bankOwner", bank_card: "bankCard",
-      bank_account: "bankAccount", bank_iban: "bankIban", delivery_note: "deliveryNote"
+      bank_account: "bankAccount", bank_iban: "bankIban", delivery_note: "deliveryNote", visual_builder: "visualBuilder"
     };
     for (const row of result.results || []) {
       const key = names[row.key] || row.key;
@@ -347,9 +347,10 @@ async function handleApi(request, env, url) {
     let subtotal = 0;
     for (const [productId, quantity] of quantities) {
       const product = await env.DB.prepare(
-        "SELECT id, name, price_toman, cost_toman, stock_quantity FROM products WHERE id = ? AND is_active = 1"
+        "SELECT id, name, price_toman, cost_toman, stock_quantity, min_order_quantity FROM products WHERE id = ? AND is_active = 1"
       ).bind(productId).first();
       if (!product) return error(409, "یکی از محصولات دیگر در دسترس نیست.");
+      if (quantity < Number(product.min_order_quantity || 1)) return error(409, `حداقل تعداد خرید محصول «${product.name}» ${product.min_order_quantity} عدد است.`);
       if (product.stock_quantity < quantity) return error(409, `موجودی محصول «${product.name}» کافی نیست.`);
       const lineTotal = product.price_toman * quantity;
       if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(subtotal + lineTotal)) return error(400, "مبلغ سفارش بیش از حد مجاز است.");
@@ -816,6 +817,7 @@ async function handleApi(request, env, url) {
     const stock = Number(body.stockQuantity ?? 0);
     const compare = body.compareAtPriceToman == null ? null : Number(body.compareAtPriceToman);
     const cost = body.costToman == null ? null : Number(body.costToman);
+    const minOrderQuantity = Number(body.minOrderQuantity ?? 1);
     const description = String(body.description || "");
     const brand = String(body.brand || "");
     const sku = String(body.sku || "");
@@ -829,8 +831,9 @@ async function handleApi(request, env, url) {
         !safeImageUrl || !Number.isSafeInteger(price) || price < 1 || price > 100000000000 ||
         !Number.isSafeInteger(stock) || stock < 0 || stock > 1000000 ||
         (compare !== null && (!Number.isSafeInteger(compare) || compare < 0 || compare > 100000000000)) ||
-        (cost !== null && (!Number.isSafeInteger(cost) || cost < 0 || cost > 100000000000))) {
-      return error(400, "اطلاعات محصول معتبر نیست. تصویر باید نشانی HTTPS داشته باشد.");
+        (cost !== null && (!Number.isSafeInteger(cost) || cost < 0 || cost > 100000000000)) ||
+        !Number.isSafeInteger(minOrderQuantity) || minOrderQuantity < 1 || minOrderQuantity > 20) {
+      return error(400, "اطلاعات محصول معتبر نیست؛ حداقل خرید باید بین ۱ تا ۲۰ باشد و تصویر باید HTTPS باشد.");
     }
     const id = crypto.randomUUID();
     const slugPart = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80);
@@ -838,11 +841,11 @@ async function handleApi(request, env, url) {
     const now = Math.floor(Date.now() / 1000);
     await env.DB.prepare(
       `INSERT INTO products
-       (id, name, slug, description, category, brand, sku, price_toman, compare_at_price_toman, cost_toman, stock_quantity, image_url, is_active, is_featured, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, name, slug, description, category, brand, sku, price_toman, compare_at_price_toman, cost_toman, stock_quantity, image_url, min_order_quantity, is_active, is_featured, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       id, name, slug, description, category, brand,
-      sku, price, compare, cost, stock, imageUrl,
+      sku, price, compare, cost, stock, imageUrl, minOrderQuantity,
       body.isActive === false ? 0 : 1, body.isFeatured ? 1 : 0, now, now
     ).run();
     return json({ ok: true, id }, 201);
@@ -854,7 +857,7 @@ async function handleApi(request, env, url) {
     const allowed = {
       name: "name", description: "description", category: "category", brand: "brand",
       sku: "sku", priceToman: "price_toman", compareAtPriceToman: "compare_at_price_toman",
-      costToman: "cost_toman", stockQuantity: "stock_quantity", imageUrl: "image_url",
+      costToman: "cost_toman", stockQuantity: "stock_quantity", minOrderQuantity: "min_order_quantity", imageUrl: "image_url",
       isActive: "is_active", isFeatured: "is_featured"
     };
     const entries = Object.entries(body).filter(([key]) => allowed[key]);
@@ -867,13 +870,14 @@ async function handleApi(request, env, url) {
         return error(409, "برای فعال‌کردن محصول ابتدا قیمت فروش را تعیین کنید.");
       }
     }
-    const numericKeys = new Set(["priceToman", "compareAtPriceToman", "costToman", "stockQuantity"]);
+    const numericKeys = new Set(["priceToman", "compareAtPriceToman", "costToman", "stockQuantity", "minOrderQuantity"]);
     const nullableNumeric = new Set(["compareAtPriceToman", "costToman"]);
     const booleanKeys = new Set(["isActive", "isFeatured"]);
     for (const [key, value] of entries) {
       if (numericKeys.has(key) && !(nullableNumeric.has(key) && value === null) && (!Number.isSafeInteger(value) || value < 0 || value > 100000000000)) return error(400, "مقدار عددی محصول معتبر نیست.");
       if (key === "priceToman" && value < 1) return error(400, "قیمت فروش باید بیشتر از صفر باشد.");
       if (key === "stockQuantity" && value > 1000000) return error(400, "موجودی واردشده بیش از حد مجاز است.");
+      if (key === "minOrderQuantity" && (value < 1 || value > 20)) return error(400, "حداقل خرید باید بین ۱ تا ۲۰ باشد.");
       if (booleanKeys.has(key) && typeof value !== "boolean") return error(400, "مقدار وضعیت محصول معتبر نیست.");
       if (key === "name" && (typeof value !== "string" || value.trim().length < 2 || value.length > 180)) return error(400, "نام محصول معتبر نیست.");
       if (key === "category" && (typeof value !== "string" || value.trim().length < 2 || value.length > 80)) return error(400, "دسته‌بندی محصول معتبر نیست.");
