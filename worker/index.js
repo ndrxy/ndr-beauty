@@ -409,8 +409,13 @@ async function handleApi(request, env, url) {
   if (method === "GET" && pathname === "/api/admin/settings") {
     const result = await env.DB.prepare("SELECT key, value_json FROM store_settings").all();
     const settings = {};
+    const names = {
+      store_name: "storeName", support_phone: "supportPhone", shipping_fee_toman: "shippingFeeToman",
+      bank_name: "bankName", bank_owner: "bankOwner", bank_card: "bankCard",
+      bank_account: "bankAccount", bank_iban: "bankIban", delivery_note: "deliveryNote"
+    };
     for (const row of result.results || []) {
-      try { settings[row.key] = JSON.parse(row.value_json); } catch { settings[row.key] = null; }
+      try { settings[names[row.key] || row.key] = JSON.parse(row.value_json); } catch { settings[names[row.key] || row.key] = null; }
     }
     return json({ ok: true, settings });
   }
