@@ -20,11 +20,12 @@
 - [x] Admin bulk CSV import for supplier catalogues (50 rows per request, duplicate detection, WooCommerce-compatible columns).
 - [x] Direct paginated supplier catalogue sync and duplicate-safe import are available in the admin dashboard.
 - [x] Supplier catalogue is imported once; repeated syncs only add genuinely new products and do not overwrite existing owner-managed prices.
-- [x] Every retail price remains owner-defined; no fixed markup or automatic price updates.
+- [x] Future CSV imports remain owner-priced by default; the 300,000 Toman markup above was a one-time update to the current supplier catalogue only.
 - [x] All 965 supplier products are present in staging D1 with unique source URLs and categorized records.
-- [x] All 965 supplier products are loaded in staging D1 with unique supplier URLs and categorized names/SKUs.
-- [x] All 965 supplier products are currently inactive with zero retail price, null purchase cost, zero stock, and no copied images or descriptions.
-- [x] No fixed retail markup or placeholder stock is applied; products cannot be purchased until verified pricing and real stock are entered.
+- [x] All 965 supplier products are loaded in staging D1 with unique supplier URLs, categorized names/SKUs and linked product images.
+- [x] At the owner's explicit request, a one-time 300,000 Toman markup was applied to the 963 products with a valid supplier price; two products without a valid price remain hidden.
+- [x] 436 priced products are conservatively available at one unit each because the supplier reports them in stock; 527 priced products reported out of stock cannot be purchased.
+- [x] Supplier images are linked by HTTPS URL, not copied into owned storage; verify reuse rights before Production.
 - [x] Storefront and admin product-list limits increased to include the full 965-product catalogue.
 - [x] Dashboard metrics, customer overview and order management.
 - [x] Store settings for shipping cost, bank details and support contact.
@@ -46,7 +47,7 @@
 - [ ] Static storefront assets are not yet deployed to the staging Worker; the CI build artifact is ready, but automated deployment is skipped because the GitHub repository secret is absent.
 - [ ] GitHub Actions secret `CLOUDFLARE_API_TOKEN` is missing; the deploy step currently skips rather than failing.
 - [ ] Cloudflare Worker secret `ADMIN_SETUP_KEY` is not configured; first admin setup remains disabled.
-- [ ] No admin account has been created in staging D1 yet; verified staging D1 has zero users, 965 supplier products (963 priced and active), zero orders, and no store settings.
+- [ ] No admin account has been created in staging D1 yet; verified staging D1 has zero users, 965 supplier products (963 priced and active, 2 hidden), zero orders, and no store settings.
 - [x] Customer payment receipt upload with MIME signature checks and size limits.
 - [x] Private admin-only receipt image endpoint and manual approve/reject review UI.
 - [x] Approved receipts mark orders as paid and reserve stock; fulfillment transitions are validated server-side.
