@@ -227,7 +227,7 @@ function AdminDashboard() {
   const [notice, setNotice] = useState("");
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", repeatPassword: "" });
   const [passwordBusy, setPasswordBusy] = useState(false);
-  const [form, setForm] = useState({ name: "", category: categories[0], priceToman: "", stockQuantity: "0", imageUrl: "", description: "", brand: "" });
+  const [form, setForm] = useState({ name: "", category: categories[0], priceToman: "", compareAtPriceToman: "", costToman: "", stockQuantity: "0", imageUrl: "", description: "", brand: "" });
 
   async function load() {
     setLoading(true);
@@ -265,9 +265,9 @@ function AdminDashboard() {
     try {
       await request("/api/admin/products", {
         method: "POST",
-        body: JSON.stringify({ ...form, priceToman: Number(form.priceToman), stockQuantity: Number(form.stockQuantity) })
+        body: JSON.stringify({ ...form, priceToman: Number(form.priceToman), compareAtPriceToman: form.compareAtPriceToman === "" ? null : Number(form.compareAtPriceToman), costToman: form.costToman === "" ? null : Number(form.costToman), stockQuantity: Number(form.stockQuantity) })
       });
-      setForm({ name: "", category: categories[0], priceToman: "", stockQuantity: "0", imageUrl: "", description: "", brand: "" });
+      setForm({ name: "", category: categories[0], priceToman: "", compareAtPriceToman: "", costToman: "", stockQuantity: "0", imageUrl: "", description: "", brand: "" });
       setNotice("محصول ثبت شد.");
       await load();
     } catch (e) { setError(e.message); }
@@ -413,7 +413,9 @@ function AdminDashboard() {
         <form className="product-form" onSubmit={addProduct}>
           <label>نام محصول<input required minLength="2" maxLength="180" value={form.name} onChange={e => change("name", e.target.value)} /></label>
           <label>دسته‌بندی<select value={form.category} onChange={e => change("category", e.target.value)}>{categories.map(x => <option key={x}>{x}</option>)}</select></label>
-          <label>قیمت فروش (تومان)<input required type="number" min="0" step="1" value={form.priceToman} onChange={e => change("priceToman", e.target.value)} /></label>
+          <label>قیمت فروش (تومان)<input required type="number" min="1" step="1" value={form.priceToman} onChange={e => change("priceToman", e.target.value)} /></label>
+          <label>قیمت قبل از تخفیف (اختیاری)<input type="number" min="0" step="1" value={form.compareAtPriceToman} onChange={e => change("compareAtPriceToman", e.target.value)} /></label>
+          <label>قیمت خرید / بهای تمام‌شده (محرمانه)<input type="number" min="0" step="1" value={form.costToman} onChange={e => change("costToman", e.target.value)} /></label>
           <label>موجودی<input type="number" min="0" step="1" value={form.stockQuantity} onChange={e => change("stockQuantity", e.target.value)} /></label>
           <label>برند<input value={form.brand} onChange={e => change("brand", e.target.value)} /></label>
           <label>آدرس تصویر<input type="url" value={form.imageUrl} onChange={e => change("imageUrl", e.target.value)} placeholder="https://..." /></label>
@@ -447,11 +449,13 @@ function AdminDashboard() {
       </section>
       <section className="admin-panel">
         <div className="panel-title"><h2>محصولات فروشگاه</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
-        {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>دسته‌بندی</th><th>قیمت (تومان)</th><th>موجودی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+        {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
           {products.map(product => <tr key={product.id}>
             <td><strong>{product.name}</strong><small>{product.brand || "—"}</small></td>
             <td>{product.category}</td>
-            <td><input aria-label={`قیمت ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.price_toman} onBlur={e => { if (Number(e.target.value) !== product.price_toman) updateProduct(product.id, { priceToman: Number(e.target.value) }); }} /></td>
+            <td><input aria-label={`قیمت فروش ${product.name}`} className="table-input" type="number" min="1" defaultValue={product.price_toman} onBlur={e => { if (Number(e.target.value) !== product.price_toman) updateProduct(product.id, { priceToman: Number(e.target.value) }); }} /></td>
+            <td><input aria-label={`قیمت خرید ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.cost_toman ?? ""} onBlur={e => { const value = e.target.value === "" ? null : Number(e.target.value); if (value !== product.cost_toman) updateProduct(product.id, { costToman: value }); }} /></td>
+            <td><input aria-label={`قیمت قبل از تخفیف ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.compare_at_price_toman ?? ""} onBlur={e => { const value = e.target.value === "" ? null : Number(e.target.value); if (value !== product.compare_at_price_toman) updateProduct(product.id, { compareAtPriceToman: value }); }} /></td>
             <td><input aria-label={`موجودی ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.stock_quantity} onBlur={e => { if (Number(e.target.value) !== product.stock_quantity) updateProduct(product.id, { stockQuantity: Number(e.target.value) }); }} /></td>
             <td>{product.is_active ? "فعال" : "مخفی"}</td>
             <td><button className="danger-button" onClick={() => archiveProduct(product.id)}>مخفی‌کردن</button></td>
