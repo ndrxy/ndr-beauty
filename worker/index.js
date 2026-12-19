@@ -454,6 +454,7 @@ async function handleApi(request, env, url) {
     pathname === "/api/admin/customers" ||
     pathname === "/api/admin/settings" ||
     pathname === "/api/admin/receipts" ||
+    Boolean(pathname.match(new RegExp("^/api/admin/receipts/([^/]+)/image$"))) ||
     Boolean(pathname.match(new RegExp("^/api/admin/receipts/([^/]+)$"))) ||
     Boolean(productMatch) ||
     Boolean(orderMatch);
@@ -462,9 +463,25 @@ async function handleApi(request, env, url) {
   const adminUser = await currentUser(request, env);
   if (!adminUser || adminUser.role !== "admin") return error(403, "دسترسی مدیر لازم است.");
 
+  const adminReceiptImageMatch = pathname.match(new RegExp("^/api/admin/receipts/([^/]+)/image$"));
+  if (method === "GET" && adminReceiptImageMatch) {
+    const receipt = await env.DB.prepare(
+      "SELECT content_type, data_base64 FROM payment_receipts WHERE id = ?"
+    ).bind(decodeURIComponent(adminReceiptImageMatch[1])).first();
+    if (!receipt || !receipt.data_base64) return error(404, "تصویر رسید پیدا نشد.");
+    const bytes = base64ToBytes(receipt.data_base64);
+    return new Response(bytes, { headers: {
+      "Content-Type": receipt.content_type,
+      "Content-Length": String(bytes.length),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": "inline"
+    }});
+  }
+
   if (method === "GET" && pathname === "/api/admin/receipts") {
     const result = await env.DB.prepare(
-      `SELECT r.id, r.order_id, r.content_type, r.file_size, r.data_base64, r.status, r.review_note, r.created_at,
+      `SELECT r.id, r.order_id, r.content_type, r.file_size, r.status, r.review_note, r.created_at,
               o.order_number, o.customer_name, o.customer_phone, o.total_toman
        FROM payment_receipts r JOIN orders o ON o.id = r.order_id
        WHERE r.status = 'pending'
