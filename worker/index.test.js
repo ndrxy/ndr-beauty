@@ -67,6 +67,17 @@ describe("NDR BEAUTY Worker API", () => {
     expect(response.status).toBe(403);
   });
 
+  it("requires a customer session to read or create orders", async () => {
+    const list = await call("/api/orders");
+    const create = await call("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: [{ productId: "product-1", quantity: 1 }] })
+    });
+    expect(list.status).toBe(401);
+    expect(create.status).toBe(401);
+  });
+
   it("keeps admin bootstrap disabled unless server-side secrets are configured", async () => {
     const response = await call("/api/admin/bootstrap", { method: "POST" });
     expect(response.status).toBe(404);
