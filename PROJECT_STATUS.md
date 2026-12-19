@@ -28,15 +28,16 @@
 - [x] One-time admin bootstrap endpoint and setup page.
 - [x] D1 schema and initial migration.
 - [x] Staging CI workflow: tests, Vite build and artifact upload.
-- [x] CI tests and Vite build passed on the last completed validated commit; newer hardening commits are queued for validation.
+- [x] Latest CI run passed Worker/application tests and Vite build (run 50502217129).
+- [x] Latest Worker backend version was deployed to staging after that successful run.
 
 ## Deployment and security state
-- [x] Staging Worker API deployed directly through Cloudflare.
+- [x] Latest staging Worker API version deployed directly through Cloudflare after CI validation.
 - [x] Staging D1 database schema is present.
 - [ ] Static storefront assets are not yet deployed to the staging Worker.
 - [ ] GitHub Actions secret `CLOUDFLARE_API_TOKEN` is missing; the deploy step currently skips rather than failing.
 - [ ] Cloudflare Worker secret `ADMIN_SETUP_KEY` is not configured; first admin setup remains disabled.
-- [ ] No admin account has been created in staging D1 yet.
+- [ ] No admin account has been created in staging D1 yet; staging D1 currently has zero users and zero products.
 - [x] Customer payment receipt upload with MIME signature checks and size limits.
 - [x] Private admin-only receipt image endpoint and manual approve/reject review UI.
 - [x] Approved receipts mark orders as paid and reserve stock; fulfillment transitions are validated server-side.
@@ -55,8 +56,8 @@
 - Avoid paid Cloudflare resources unless explicitly approved.
 
 ## Remaining work
-1. Add the Cloudflare API token as a GitHub repository secret to enable automated staging asset deployment.
+1. Add the Cloudflare API token as a GitHub repository secret to enable automated staging asset deployment; CI now emits an explicit warning when this is missing.
 2. Set the Worker secret `ADMIN_SETUP_KEY`, then create the first admin through `/ahoraxy/setup`.
 3. Finish staging deployment and verify the full checkout and admin flow in a browser.
-4. Import and verify the full product catalogue and images.
+4. Import and verify the full product catalogue and images from the supplier catalogue; no unverified products or prices have been seeded.
 5. Verify the complete staging website in a browser before considering Production.
