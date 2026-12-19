@@ -558,7 +558,7 @@ function AdminDashboard() {
       </section>
       <section className="admin-panel">
         <h2>ورود گروهی کاتالوگ از CSV</h2>
-        <p className="admin-footnote">فایل CSV خروجی ووکامرس یا فایل نمونه را وارد کنید. ستون‌های لازم: نام محصول و دسته‌بندی. قیمت فروش به‌صورت خودکار برابر قیمت خرید + ۳۰۰٬۰۰۰ تومان محاسبه می‌شود. محصولاتی که قیمت خرید ندارند مخفی می‌مانند تا قیمت‌گذاری شوند.</p>
+        <p className="admin-footnote">فایل CSV خروجی ووکامرس یا فایل نمونه را وارد کنید. ستون‌های لازم: نام محصول و دسته‌بندی. قیمت فروش صفر می‌ماند و محصولات واردشده مخفی هستند تا قیمت نهایی را تعیین کنید.</p>
         <button className="secondary-button" type="button" onClick={downloadCsvTemplate}>دانلود قالب CSV نمونه</button>
         <form className="product-form" onSubmit={importCatalogue}>
           <label className="wide-field">فایل CSV محصولات<input type="file" accept=".csv,text/csv" onChange={e => setImportFile(e.target.files?.[0] || null)} /></label>
