@@ -1210,3 +1210,24 @@ button, .primary-button, .secondary-button, .danger-button { min-height: 42px; }
   .checkout-step-actions { display: grid; grid-template-columns: 1fr 1.25fr; }
   .checkout-step-actions button { width: 100%; padding-inline: 8px; }
 }
+
+/* Visual site builder */
+.visual-builder-layout{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:18px;align-items:start}
+.visual-builder-controls{background:#fbf8f3;border:1px solid #e9dfd2;border-radius:16px;padding:16px;display:grid;gap:12px}
+.visual-builder-controls h3{margin:8px 0 2px;font-size:15px}
+.builder-section-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;background:#fff;border:1px solid #eee5da;border-radius:10px}
+.builder-section-row label{display:flex;align-items:center;gap:8px;font-size:13px}
+.builder-section-row input{accent-color:#9c7749}
+.builder-section-row button{border:1px solid #e3d8c9;background:#fff;border-radius:7px;width:30px;height:30px;cursor:pointer}
+.builder-section-row button:disabled{opacity:.35;cursor:not-allowed}
+.builder-field{display:grid;gap:6px;font-size:13px}
+.builder-field input:not([type=color]),.builder-field textarea{width:100%;border:1px solid #ddd1c2;border-radius:9px;padding:10px;background:white;color:#3e3428}
+.builder-field input[type=color]{width:100%;height:38px;border:1px solid #ddd1c2;border-radius:8px;padding:3px;background:white}
+.visual-builder-preview{min-width:0;border:1px solid #e4d9cb;border-radius:14px;overflow:hidden;background:#fff}
+.builder-preview-toolbar{display:flex;justify-content:space-between;gap:8px;padding:11px 14px;background:#f6f0e7;color:#594a37;font-size:12px}
+.visual-builder-preview iframe{display:block;width:100%;height:760px;border:0;background:#fbf8f3}
+.storefront{background:var(--builder-background,#fbf8f3)}
+.storefront .primary-button{background:var(--builder-accent,#b58a55)}
+.storefront .hero h1{color:var(--builder-accent,#6f5135)}
+.storefront [hidden]{display:none!important}
+@media(max-width:850px){.visual-builder-layout{grid-template-columns:1fr}.visual-builder-preview iframe{height:650px}}
