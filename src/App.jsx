@@ -382,7 +382,7 @@ function AdminDashboard() {
         <div className="panel-title"><h2>رسیدهای در انتظار بررسی</h2><span className="admin-muted">{receipts.length.toLocaleString("fa-IR")} رسید</span></div>
         {receipts.length === 0 ? <p className="admin-empty">رسید در انتظار بررسی وجود ندارد.</p> : <div className="receipt-grid">
           {receipts.map(receipt => <article className="receipt-card" key={receipt.id}>
-            <img src={`data:${receipt.content_type};base64,${receipt.data_base64}`} alt={`رسید سفارش ${receipt.order_number}`} loading="lazy" />
+            <img src={`/api/admin/receipts/${encodeURIComponent(receipt.id)}/image`} alt={`رسید سفارش ${receipt.order_number}`} loading="lazy" />
             <div className="receipt-meta"><strong>{receipt.order_number}</strong><span>{receipt.customer_name} · {receipt.customer_phone}</span><strong>{money(receipt.total_toman)}</strong><small>{new Date(receipt.created_at * 1000).toLocaleString("fa-IR")}</small></div>
             <div className="receipt-actions"><button className="primary-button" type="button" onClick={() => reviewReceipt(receipt.id, "approved")}>تأیید رسید</button><button className="danger-button" type="button" onClick={() => reviewReceipt(receipt.id, "rejected")}>رد رسید</button></div>
           </article>)}
