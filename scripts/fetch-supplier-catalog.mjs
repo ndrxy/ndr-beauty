@@ -140,19 +140,20 @@ console.log("Supplier currency sample:", JSON.stringify(priced[0] && {
   suffix: priced[0].currencySuffix
 }));
 
-const sample = safeProducts.find(product => product.permalink);
-if (sample) {
+
+const diagnosticSamples = safeProducts.slice(0, 12);
+for (const sample of diagnosticSamples) {
   try {
     const pageResponse = await get(sample.permalink);
     const html = await pageResponse.text();
-    const markers = ["ویژگی های کالا", "ویژگی‌های کالا", "حداقل خرید", "حداقل تعداد", "مانده در انبار", "تعداد مانده", "موجودی", "stock"];
-    const snippets = [];
-    for (const marker of markers) {
-      const index = html.toLowerCase().indexOf(marker.toLowerCase());
-      if (index >= 0) snippets.push({ marker, snippet: html.slice(Math.max(0, index - 350), Math.min(html.length, index + 650)).replace(/\\s+/g, " ").slice(0, 1000) });
-    }
-    console.log("Supplier product-page diagnostic:", JSON.stringify({ url: sample.permalink, status: pageResponse.status, htmlLength: html.length, snippets }));
+    const patterns = [
+      /<input[^>]*(?:name=["']quantity["']|class=["'][^"']*qty[^"']*["'])[^>]*>/gi,
+      /<[^>]+(?:stock|quantity|inventory)[^>]*>[^<]{0,180}/gi,
+      /<[^>]+>[^<]*(?:حداقل\s*(?:تعداد\s*)?خرید|مانده\s*در\s*انبار|تعداد\s*(?:مانده|موجود)|موجودی\s*انبار)[^<]{0,180}/gi
+    ];
+    const matches = patterns.map(pattern => [...html.matchAll(pattern)].slice(0, 8).map(match => match[0].replace(/\\s+/g, " ").slice(0, 500)));
+    console.log("Supplier product-page diagnostic:", JSON.stringify({ id: sample.sourceId, name: sample.name, status: pageResponse.status, htmlLength: html.length, matches }));
   } catch (diagnosticError) {
-    console.warn("Supplier product-page diagnostic failed:", String(diagnosticError).slice(0, 250));
+    console.warn("Supplier product-page diagnostic failed:", sample.sourceId, String(diagnosticError).slice(0, 200));
   }
 }
