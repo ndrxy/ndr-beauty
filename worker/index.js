@@ -686,6 +686,76 @@ async function handleApi(request, env, url) {
     return json({ ok: true, products: result.results || [] });
   }
 
+  if (method === "POST" && pathname === "/api/admin/products/import-supplier") {
+    const body = await readJson(request);
+    const page = Number(body?.page || 1);
+    if (!Number.isInteger(page) || page < 1 || page > 100) return error(400, "شماره صفحه معتبر نیست.");
+
+    let response;
+    try {
+      response = await fetch(`https://stararayeshi.com/wp-json/wc/store/v1/products?per_page=100&page=${page}`, {
+        headers: { Accept: "application/json", "User-Agent": "NDR-BEAUTY-Catalogue-Sync/1.0" },
+        signal: AbortSignal.timeout(12000)
+      });
+    } catch {
+      return error(502, "ارتباط با کاتالوگ تأمین‌کننده برقرار نشد؛ دوباره تلاش کنید.");
+    }
+    if (!response.ok) return error(502, `دریافت کاتالوگ تأمین‌کننده ناموفق بود (HTTP ${response.status}).`);
+    let products;
+    try { products = await response.json(); } catch { return error(502, "پاسخ کاتالوگ تأمین‌کننده قابل خواندن نیست."); }
+    if (!Array.isArray(products)) return error(502, "ساختار کاتالوگ تأمین‌کننده معتبر نیست.");
+    const totalPages = Math.max(page, Math.min(100, Number(response.headers.get("X-WP-TotalPages") || (products.length === 100 ? page + 1 : page))));
+    const normalized = products.map(product => {
+      const categories = Array.isArray(product.categories) ? product.categories.map(item => String(item?.name || "").trim()).filter(Boolean) : [];
+      const rawCategory = categories.join(" / ") || "سایر محصولات";
+      const key = rawCategory.toLowerCase();
+      let category = "سایر محصولات";
+      if (/eye|چشم|eyeliner|mascara|shadow/.test(key)) category = "آرایش چشم";
+      else if (/face|صورت|concealer|foundation|blush|powder/.test(key)) category = "آرایش صورت";
+      else if (/lip|لب|gloss|lipstick|liner/.test(key)) category = "آرایش لب";
+      else if (/accessor|ابزار|اکسسوری|brush|sponge|puff|آرایشگاه/.test(key)) category = "ابزار و اکسسوری";
+      else if (/skin|پوست|skincare|cream|serum|cleanser/.test(key)) category = "مراقبت پوست";
+      else if (/perfume|عطر|بهداشت|hygiene|personal care|اسپری/.test(key)) category = "عطر و بهداشت";
+      const name = String(product.name || "").trim().slice(0, 180);
+      const sku = String(product.sku || product.id || "").trim().slice(0, 80);
+      let supplierUrl = "";
+      try {
+        const candidate = new URL(String(product.permalink || ""));
+        if (candidate.protocol === "https:" && candidate.hostname === "stararayeshi.com") supplierUrl = candidate.href;
+      } catch {}
+      return { name, category, sku, supplierUrl };
+    }).filter(product => product.name.length >= 2 && product.supplierUrl);
+
+    if (products.length && !normalized.length) return error(502, "محصولات دریافتی قابل پردازش نیستند.");
+    const now = Math.floor(Date.now() / 1000);
+    const statements = normalized.map(product => {
+      const id = crypto.randomUUID();
+      const slugPart = product.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 70);
+      const slug = `${id.slice(0, 8)}-${slugPart || "product"}`;
+      return env.DB.prepare(
+        `INSERT INTO products
+         (id, name, slug, description, category, brand, sku, price_toman, compare_at_price_toman, cost_toman, stock_quantity, image_url, supplier_url, is_active, is_featured, created_at, updated_at)
+         SELECT ?, ?, ?, '', ?, '', ?, 0, NULL, NULL, 0, '', ?, 0, 0, ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM products WHERE supplier_url = ? OR (name = ? COLLATE NOCASE AND category = ? COLLATE NOCASE))`
+      ).bind(id, product.name, slug, product.category, product.sku, product.supplierUrl, now, now, product.supplierUrl, product.name, product.category);
+    });
+    let imported = 0;
+    for (let offset = 0; offset < statements.length; offset += 50) {
+      const results = await env.DB.batch(statements.slice(offset, offset + 50));
+      imported += results.reduce((sum, result) => sum + Number(result.meta?.changes || 0), 0);
+    }
+    return json({
+      ok: true,
+      page,
+      pages: totalPages,
+      received: products.length,
+      imported,
+      skipped: products.length - imported,
+      hasMore: page < totalPages,
+      note: "نام، دسته‌بندی، شناسه و لینک منبع ثبت شد؛ قیمت فروش، موجودی، توضیحات و تصاویر عمداً خالی ماندند."
+    });
+  }
+
   if (method === "POST" && pathname === "/api/admin/products/import") {
     const body = await readJson(request);
     const rows = body?.products;
