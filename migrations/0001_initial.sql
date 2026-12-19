@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS payment_receipts (
   object_key TEXT NOT NULL UNIQUE,
   content_type TEXT NOT NULL,
   file_size INTEGER NOT NULL CHECK (file_size > 0),
+  data_base64 TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
   reviewed_by INTEGER REFERENCES users(id),
   review_note TEXT NOT NULL DEFAULT '',
