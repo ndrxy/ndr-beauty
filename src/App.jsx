@@ -584,7 +584,10 @@ function AdminDashboard() {
             <td><input aria-label={`موجودی ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.stock_quantity} onBlur={e => { if (Number(e.target.value) !== product.stock_quantity) updateProduct(product.id, { stockQuantity: Number(e.target.value) }); }} /></td>
             <td><input aria-label={`لینک تصویر ${product.name}`} className="table-input" type="url" defaultValue={product.image_url || ""} placeholder="https://" onBlur={e => { if (e.target.value !== (product.image_url || "")) updateProduct(product.id, { imageUrl: e.target.value }); }} /></td>
             <td>{Number(product.price_toman) === 0 ? "مخفی · نیازمند قیمت‌گذاری" : product.is_active ? "فعال" : "مخفی"}</td>
-            <td><button className="danger-button" onClick={() => archiveProduct(product.id)}>مخفی‌کردن</button></td>
+            <td className="product-admin-actions">
+              <button type="button" className="secondary-button" disabled={!product.is_active && Number(product.price_toman) < 1} onClick={() => updateProduct(product.id, { isActive: !product.is_active })}>{product.is_active ? "غیرفعال‌سازی" : "فعال‌سازی"}</button>
+              <button type="button" className="danger-button" onClick={() => archiveProduct(product.id)}>آرشیو</button>
+            </td>
           </tr>)}
         </tbody></table></div>}
       </section>
