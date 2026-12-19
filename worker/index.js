@@ -463,7 +463,8 @@ async function handleApi(request, env, url) {
       `SELECT r.id, r.order_id, r.content_type, r.file_size, r.data_base64, r.status, r.review_note, r.created_at,
               o.order_number, o.customer_name, o.customer_phone, o.total_toman
        FROM payment_receipts r JOIN orders o ON o.id = r.order_id
-       ORDER BY r.created_at DESC LIMIT 100`
+       WHERE r.status = 'pending'
+       ORDER BY r.created_at DESC LIMIT 20`
     ).all();
     return json({ ok: true, receipts: result.results || [] });
   }
