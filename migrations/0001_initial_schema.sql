@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS orders (
   total_toman INTEGER NOT NULL CHECK (total_toman >= 0),
   status TEXT NOT NULL DEFAULT 'pending_payment'
     CHECK (status IN ('pending_payment','payment_review','paid','processing','shipped','delivered','cancelled','refunded')),
+  stock_deducted INTEGER NOT NULL DEFAULT 0 CHECK (stock_deducted IN (0,1)),
   tracking_token_hash TEXT NOT NULL UNIQUE,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
