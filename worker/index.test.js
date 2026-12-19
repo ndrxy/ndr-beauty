@@ -63,6 +63,15 @@ describe("NDR BEAUTY Worker API", () => {
     expect(response.status).toBe(403);
   });
 
+  it("protects supplier catalogue sync behind admin authorization", async () => {
+    const response = await call("/api/admin/products/import-supplier", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ page: 1 })
+    });
+    expect(response.status).toBe(403);
+  });
+
   it("protects dashboard, orders and customer data behind admin authorization", async () => {
     const paths = ["/api/admin/dashboard", "/api/admin/orders", "/api/admin/customers"];
     for (const path of paths) {
