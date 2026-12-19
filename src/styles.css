@@ -1199,3 +1199,14 @@ button, .primary-button, .secondary-button, .danger-button { min-height: 42px; }
  .checkout-overlay { display:flex; align-items:flex-end; padding:0; }
  .checkout-modal { width:100%; max-height:88dvh; border-radius:22px 22px 0 0; padding:14px 16px max(24px, env(safe-area-inset-bottom)); }
 }
+
+.checkout-next { width: 100%; margin-top: 14px; border: 0; cursor: pointer; }
+.checkout-step-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; grid-column: 1 / -1; margin-top: 4px; }
+.checkout-step-actions button { border: 0; cursor: pointer; }
+.checkout-review-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; grid-column: 1 / -1; padding: 13px 15px; background: #f7f3ec; border: 1px solid #e8ddcb; color: #594a35; }
+.checkout-review-total strong { font-size: 16px; }
+.checkout-step-actions .secondary-button { padding: 12px 16px; }
+@media (max-width: 560px) {
+  .checkout-step-actions { display: grid; grid-template-columns: 1fr 1.25fr; }
+  .checkout-step-actions button { width: 100%; padding-inline: 8px; }
+}
