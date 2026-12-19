@@ -1,45 +1,53 @@
-
 # NDR BEAUTY — Project Status
 
-## Project Overview
-- Project: NDR BEAUTY
-- Type: Persian RTL cosmetics e-commerce store
-- Repository: ndrxy/ndr-beauty
-- Stack: React, Vite, JavaScript, Cloudflare Workers, D1
-- Language: Persian (fa-IR)
-- Currency: Toman (integer values only)
+## Project
+- Persian RTL cosmetics store, NDR BEAUTY branding.
+- Stack: React 19, Vite, Cloudflare Workers, D1.
+- Currency: Toman, integer-only calculations.
+- Repository: `ndrxy/ndr-beauty`.
 
 ## Environments
-- Production branch: main
-- Staging branch: staging
-- Production and staging must use separate Workers and D1 databases.
+- Production: `main` branch and existing `ndr-beauty` Worker.
+- Staging: `staging` branch, `ndr-beauty-staging` Worker, separate D1 database.
+- Production Worker and production branch have not been changed by this staging work.
 
-## Current Status
-- [x] GitHub repository created
-- [x] main branch exists
-- [x] staging branch created
-- [ ] Project source code created
-- [ ] Cloudflare GitHub connection completed
-- [ ] Production Worker configured
-- [ ] Staging Worker configured
-- [ ] D1 databases created
-- [ ] CI tests configured
-- [ ] Security tests passed
+## Implemented on staging
+- [x] Responsive Persian RTL storefront structure and NDR BEAUTY palette.
+- [x] Product listing, search and category filters backed by D1.
+- [x] Customer registration, login, secure session cookies and account order history.
+- [x] Admin login and protected dashboard.
+- [x] Product create, price/stock edit and soft-hide APIs.
+- [x] Dashboard metrics, customer overview and order management.
+- [x] Store settings for shipping cost, bank details and support contact.
+- [x] Checkout creates orders using server-calculated product prices.
+- [x] Inventory is deducted when an admin moves an order to processing; cancellation restores it.
+- [x] Password change endpoint and UI.
+- [x] One-time admin bootstrap endpoint and setup page.
+- [x] D1 schema and initial migration.
+- [x] Staging CI workflow: tests, Vite build and artifact upload.
+- [x] Latest completed CI runs have passed tests and build.
 
-## Important Rules
-- Never claim a test or deployment succeeded without verification.
-- Never expose secrets in source code or GitHub.
-- Never use floating-point values for money.
-- Never deploy unfinished code to production.
-- Test changes in staging before production.
-- Keep customer payment receipts private.
-- Payment receipts must never automatically approve orders.
+## Deployment and security state
+- [x] Staging Worker API deployed directly through Cloudflare.
+- [x] Staging D1 database schema is present.
+- [ ] Static storefront assets are not yet deployed to the staging Worker.
+- [ ] GitHub Actions secret `CLOUDFLARE_API_TOKEN` is missing; the deploy step currently skips rather than failing.
+- [ ] Cloudflare Worker secret `ADMIN_SETUP_KEY` is not configured; first admin setup remains disabled.
+- [ ] No admin account has been created in staging D1 yet.
+- [ ] Payment receipt upload/review is not implemented. Checkout currently shows bank-transfer instructions and support contact.
+- [ ] No production deployment has been performed.
 
-## Next Steps
-1. Create the project architecture and source files.
-2. Configure Cloudflare Workers Builds.
-3. Create separate staging and production resources.
-4. Implement database schema and API.
-5. Build the storefront and admin dashboard.
-6. Run tests and security checks.
-7. Deploy to staging, verify, then deploy to production.
+## Safety rules
+- Never store passwords or API tokens in source code or GitHub.
+- Never expose payment receipts publicly.
+- Never auto-approve payments.
+- Never deduct inventory twice.
+- Never deploy unverified changes to Production.
+- Avoid paid Cloudflare resources unless explicitly approved.
+
+## Remaining work
+1. Add the Cloudflare API token as a GitHub repository secret to enable automated staging asset deployment.
+2. Set the Worker secret `ADMIN_SETUP_KEY`, then create the first admin through `/ahoraxy/setup`.
+3. Implement private payment receipt upload and manual approval.
+4. Import and verify the full product catalogue and images.
+5. Verify the complete staging website in a browser before considering Production.
