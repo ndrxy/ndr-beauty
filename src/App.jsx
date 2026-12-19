@@ -13,6 +13,18 @@ const request = async (url, options = {}) => {
   return data;
 };
 
+function normalizeProductCategory(value) {
+  const category = String(value || "").trim();
+  const key = category.toLowerCase();
+  if (/eye|چشم|eyeliner|mascara|shadow/.test(key)) return "آرایش چشم";
+  if (/face|صورت|concealer|foundation|blush|powder/.test(key)) return "آرایش صورت";
+  if (/lip|لب|gloss|lipstick|liner/.test(key)) return "آرایش لب";
+  if (/accessor|ابزار|اکسسوری|brush|sponge|puff/.test(key)) return "ابزار و اکسسوری";
+  if (/skin|پوست|skincare|cream|serum|cleanser/.test(key)) return "مراقبت پوست";
+  if (/perfume|عطر|بهداشت|hygiene|personal care/.test(key)) return "عطر و بهداشت";
+  return category;
+}
+
 function parseCsv(text) {
   const firstLine = text.split(/\r?\n/, 1)[0] || "";
   const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
@@ -52,7 +64,7 @@ function parseCsv(text) {
     const get = column => column < 0 ? "" : (values[column] || "");
     return {
       name: get(nameIndex),
-      category: get(categoryIndex).split(",")[0].split(">")[0].trim(),
+      category: normalizeProductCategory(get(categoryIndex).split(",")[0].split(">")[0].trim()),
       brand: get(brandIndex).split(",")[0].trim(),
       sku: get(skuIndex) || `STAR-${index + 1}`,
       costToman: toNumber(get(costIndex)),
