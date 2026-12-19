@@ -147,16 +147,47 @@ function CustomerAccount() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [uploadingOrderId, setUploadingOrderId] = useState("");
 
-  useEffect(() => {
-    Promise.all([request("/api/auth/me"), request("/api/orders")])
-      .then(([me, data]) => { setUser(me.user); setOrders(data.orders || []); })
-      .catch(e => {
-        if (e.message.includes("وارد حساب")) window.location.assign("/login");
-        else setError(e.message);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  async function load() {
+    setLoading(true);
+    setError("");
+    try {
+      const [me, data] = await Promise.all([request("/api/auth/me"), request("/api/orders")]);
+      setUser(me.user);
+      setOrders(data.orders || []);
+    } catch (e) {
+      if (e.message.includes("وارد حساب")) window.location.assign("/login");
+      else setError(e.message);
+    } finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+
+  async function uploadReceipt(event, orderId) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError(""); setNotice("");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 700 * 1024) {
+      setError("فقط تصویر JPG، PNG یا WebP تا حداکثر ۷۰۰ کیلوبایت پذیرفته می‌شود.");
+      event.target.value = "";
+      return;
+    }
+    setUploadingOrderId(orderId);
+    try {
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      await request(`/api/orders/${encodeURIComponent(orderId)}/receipt`, {
+        method: "POST",
+        body: JSON.stringify({ contentType: file.type, dataBase64: btoa(binary) })
+      });
+      setNotice("رسید ارسال شد و در انتظار بررسی مدیریت است.");
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setUploadingOrderId(""); event.target.value = ""; }
+  }
 
   async function logout() {
     await request("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
@@ -166,11 +197,18 @@ function CustomerAccount() {
   return <main className="admin-shell">
     <header className="admin-topbar"><Brand /><div className="admin-user"><span>{user?.full_name || "حساب کاربری"}</span><button className="secondary-button" onClick={logout}>خروج</button><a href="/">بازگشت به فروشگاه</a></div></header>
     <div className="admin-content">
-      <div className="admin-heading"><div><span className="eyebrow">MY ACCOUNT</span><h1>حساب کاربری من</h1><p>مشاهده و پیگیری سفارش‌های ثبت‌شده</p></div><div className="admin-stat"><strong>{orders.length.toLocaleString("fa-IR")}</strong><span>سفارش ثبت‌شده</span></div></div>
-      {error && <p className="form-error">{error}</p>}
+      <div className="admin-heading"><div><span className="eyebrow">MY ACCOUNT</span><h1>حساب کاربری من</h1><p>مشاهده سفارش‌ها و ارسال رسید پرداخت</p></div><div className="admin-stat"><strong>{orders.length.toLocaleString("fa-IR")}</strong><span>سفارش ثبت‌شده</span></div></div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {notice && <p className="form-success" role="status">{notice}</p>}
       {loading ? <p>در حال دریافت اطلاعات...</p> : orders.length === 0 ? <section className="admin-panel"><p className="admin-empty">هنوز سفارشی ثبت نکرده‌اید.</p><a className="primary-button" href="/#products">مشاهده محصولات</a></section> :
-        <section className="admin-panel"><h2>سفارش‌های من</h2><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>شماره سفارش</th><th>تاریخ ثبت</th><th>مبلغ</th><th>وضعیت</th></tr></thead><tbody>
-          {orders.map(order => <tr key={order.id}><td>{order.order_number}</td><td>{new Date(order.created_at * 1000).toLocaleDateString("fa-IR")}</td><td>{money(order.total_toman)}</td><td>{({ pending_payment: "در انتظار پرداخت", payment_review: "در انتظار بررسی پرداخت", paid: "پرداخت‌شده", processing: "در حال آماده‌سازی", shipped: "ارسال‌شده", delivered: "تحویل‌شده", cancelled: "لغوشده", refunded: "مرجوع‌شده" })[order.status] || order.status}</td></tr>)}
+        <section className="admin-panel"><h2>سفارش‌های من</h2><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>شماره سفارش</th><th>تاریخ ثبت</th><th>مبلغ</th><th>وضعیت</th><th>رسید پرداخت</th></tr></thead><tbody>
+          {orders.map(order => <tr key={order.id}>
+            <td>{order.order_number}</td>
+            <td>{new Date(order.created_at * 1000).toLocaleDateString("fa-IR")}</td>
+            <td>{money(order.total_toman)}</td>
+            <td>{({ pending_payment: "در انتظار پرداخت", payment_review: "در انتظار بررسی پرداخت", paid: "پرداخت‌شده", processing: "در حال آماده‌سازی", shipped: "ارسال‌شده", delivered: "تحویل‌شده", cancelled: "لغوشده", refunded: "مرجوع‌شده" })[order.status] || order.status}</td>
+            <td>{order.status === "pending_payment" ? <label className="customer-receipt-upload">{uploadingOrderId === order.id ? "در حال ارسال..." : "ارسال تصویر رسید"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingOrderId === order.id} onChange={e => uploadReceipt(e, order.id)} /></label> : order.status === "payment_review" ? "رسید ارسال شده" : "—"}</td>
+          </tr>)}
         </tbody></table></div></section>}
     </div>
   </main>;
