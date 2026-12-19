@@ -64,7 +64,7 @@ function LoginPage({ admin = false }) {
   return <AuthLayout
     title={admin ? "ورود مدیریت" : "ورود به حساب کاربری"}
     subtitle={admin ? "برای ورود به پنل مدیریت اطلاعات مدیر را وارد کنید." : "برای مشاهده حساب و پیگیری سفارش‌ها وارد شوید."}
-    footer={admin ? <a href="/">بازگشت به فروشگاه</a> : <>حساب ندارید؟ <a href="/register">ثبت‌نام کنید</a></>}
+    footer={admin ? <><a href="/ahoraxy/setup">راه‌اندازی اولیه مدیر</a><span> · </span><a href="/">بازگشت به فروشگاه</a></> : <>حساب ندارید؟ <a href="/register">ثبت‌نام کنید</a></>}
   >
     <form className="auth-form" onSubmit={submit}>
       <label>{admin ? "نام کاربری" : "شماره موبایل"}
@@ -101,6 +101,43 @@ function RegisterPage() {
       <label>رمز عبور<input required type="password" minLength="10" maxLength="128" autoComplete="new-password" value={form.password} onChange={e => change("password", e.target.value)} /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="primary-button auth-submit" disabled={busy}>{busy ? "در حال ثبت..." : "ثبت‌نام"}</button>
+    </form>
+  </AuthLayout>;
+}
+
+function AdminSetupPage() {
+  const [setupKey, setSetupKey] = useState("");
+  const [password, setPassword] = useState("");
+  const [repeatPassword, setRepeatPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    if (password !== repeatPassword) {
+      setError("تکرار رمز عبور یکسان نیست.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await request("/api/admin/bootstrap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Admin-Setup-Key": setupKey },
+        body: JSON.stringify({ password })
+      });
+      window.location.assign("/ahoraxy/dashboard");
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  return <AuthLayout title="راه‌اندازی مدیر" subtitle="این مرحله فقط یک بار و با کلید محرمانه راه‌اندازی انجام می‌شود." footer={<a href="/ahoraxy">بازگشت به ورود مدیریت</a>}>
+    <form className="auth-form" onSubmit={submit}>
+      <label>کلید محرمانه راه‌اندازی<input required type="password" autoComplete="off" value={setupKey} onChange={e => setSetupKey(e.target.value)} /></label>
+      <label>رمز عبور مدیر (حداقل ۱۲ نویسه)<input required type="password" minLength="12" maxLength="128" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
+      <label>تکرار رمز عبور<input required type="password" minLength="12" maxLength="128" autoComplete="new-password" value={repeatPassword} onChange={e => setRepeatPassword(e.target.value)} /></label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="primary-button auth-submit" disabled={busy}>{busy ? "در حال راه‌اندازی..." : "ساخت حساب مدیر"}</button>
     </form>
   </AuthLayout>;
 }
@@ -494,6 +531,7 @@ export default function App() {
   const path = window.location.pathname.replace(/\/$/, "") || "/";
   if (path === "/ahoraxy/dashboard") return <AdminDashboard />;
   if (path === "/ahoraxy") return <LoginPage admin />;
+  if (path === "/ahoraxy/setup") return <AdminSetupPage />;
   if (path === "/login") return <LoginPage />;
   if (path === "/register") return <RegisterPage />;
   if (path === "/account") return <CustomerAccount />;
