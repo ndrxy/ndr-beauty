@@ -1,11 +1,43 @@
 {
   "source": "https://stararayeshi.com",
-  "fetchedAt": "2026-12-19T15:17:12.853Z",
-  "reportedTotal": 964,
-  "productCount": 965,
-  "pricedCount": 964,
+  "fetchedAt": "2026-12-19T19:49:07.242Z",
+  "reportedTotal": 966,
+  "productCount": 967,
+  "pricedCount": 966,
   "missingPriceCount": 1,
   "products": [
+    {
+      "sourceId": "7150",
+      "name": "ژل شستشو صورت تیوپی سیمپل اورجینال 150 میل",
+      "sku": "7150",
+      "permalink": "https://stararayeshi.com/product/simple-facial-wash-collection-age-resisting-purifying-moisturising-refreshing/",
+      "categories": [],
+      "brand": "",
+      "supplierPriceRaw": "720000",
+      "currencyCode": "IRT",
+      "currencyMinorUnit": 0,
+      "currencySymbol": "تومان",
+      "currencySuffix": "تومان",
+      "imageUrl": "https://stararayeshi.com/wp-content/uploads/2026/12/%DA%98%D9%84-%D8%B4%D8%B3%D8%AA%D8%B4%D9%88-%D8%B5%D9%88%D8%B1%D8%AA-%D8%AA%DB%8C%D9%88%D9%BE%DB%8C-%D8%B3%DB%8C%D9%85%D9%BE%D9%84-%D8%A7%D9%88%D8%B1%D8%AC%DB%8C%D9%86%D8%A7%D9%84-150-%D9%85%DB%8C%D9%84.8.jpg",
+      "inStock": true
+    },
+    {
+      "sourceId": "7145",
+      "name": "لیپ گلاس طرح ماگ و ماکارون هاس کویین",
+      "sku": "7145",
+      "permalink": "https://stararayeshi.com/product/hues-queen-magic-lip-oil/",
+      "categories": [
+        "آرایش لب"
+      ],
+      "brand": "",
+      "supplierPriceRaw": "350000",
+      "currencyCode": "IRT",
+      "currencyMinorUnit": 0,
+      "currencySymbol": "تومان",
+      "currencySuffix": "تومان",
+      "imageUrl": "https://stararayeshi.com/wp-content/uploads/2026/12/%D9%84%DB%8C%D9%BE-%DA%AF%D9%84%D8%A7%D8%B3-%D8%B7%D8%B1%D8%AD-%D9%85%D8%A7%DA%AF-%D9%88-%D9%85%D8%A7%DA%A9%D8%A7%D8%B1%D9%88%D9%86-%D9%87%D8%A7%D8%B3-%DA%A9%D9%88%DB%8C%DB%8C%D9%86.0.jpg",
+      "inStock": true
+    },
     {
       "sourceId": "7109",
       "name": "صابون اسکراب دار و روشن‌ کننده هلو قلبی یارا",
@@ -3575,7 +3607,7 @@
       "currencySymbol": "تومان",
       "currencySuffix": "تومان",
       "imageUrl": "https://stararayeshi.com/wp-content/uploads/2026/08/%DA%98%D9%84-%D8%B4%D8%B3%D8%AA%D8%B4%D9%88-%D8%B5%D9%88%D8%B1%D8%AA-%D8%AA%DB%8C%D9%88%D9%BE%DB%8C-%D9%85%D8%B1%D8%B7%D9%88%D8%A8%E2%80%8C-%DA%A9%D9%86%D9%86%D8%AF%D9%87-%D8%B3%DB%8C%D9%85%D9%BE%D9%84-150-%D9%85%DB%8C%D9%84-.5.jpg",
-      "inStock": true
+      "inStock": false
     },
     {
       "sourceId": "5294",
@@ -3590,7 +3622,7 @@
       "currencySymbol": "تومان",
       "currencySuffix": "تومان",
       "imageUrl": "https://stararayeshi.com/wp-content/uploads/2026/08/Simple-Kind-to-Skin-Refreshing-Facial-Wash.2.jpg",
-      "inStock": true
+      "inStock": false
     },
     {
       "sourceId": "5263",
@@ -7521,13 +7553,13 @@
         "آرایش لب"
       ],
       "brand": "",
-      "supplierPriceRaw": "420000",
+      "supplierPriceRaw": "450000",
       "currencyCode": "IRT",
       "currencyMinorUnit": 0,
       "currencySymbol": "تومان",
       "currencySuffix": "تومان",
       "imageUrl": "https://stararayeshi.com/wp-content/uploads/2026/04/%D9%84%DB%8C%D9%BE-%DA%AF%D9%84%D8%A7%D8%B3-%DA%A9%DB%8C%DA%A9%D9%88-%D8%AF%D8%B1%D8%A8-%D8%B7%D9%84%D8%A7%DB%8C%DB%8C-%D9%87%D8%A7%DB%8C-%DA%A9%D9%BE%DB%8C.2.jpg",
-      "inStock": false
+      "inStock": true
     },
     {
       "sourceId": "2712",
