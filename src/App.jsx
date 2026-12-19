@@ -108,6 +108,9 @@ function RegisterPage() {
 function AdminDashboard() {
   const [user, setUser] = useState(null);
   const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [stats, setStats] = useState({ activeProducts: 0, customers: 0, orders: 0, confirmedRevenueToman: 0, lowStockProducts: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -122,8 +125,16 @@ function AdminDashboard() {
       const me = await request("/api/auth/me");
       if (me.user.role !== "admin") throw new Error("دسترسی مدیر لازم است.");
       setUser(me.user);
-      const data = await request("/api/admin/products");
+      const [data, dashboard, orderData, customerData] = await Promise.all([
+        request("/api/admin/products"),
+        request("/api/admin/dashboard"),
+        request("/api/admin/orders"),
+        request("/api/admin/customers")
+      ]);
       setProducts(data.products || []);
+      setStats(dashboard.stats || {});
+      setOrders(orderData.orders || []);
+      setCustomers(customerData.customers || []);
     } catch (e) {
       if (/وارد حساب|دسترسی مدیر/.test(e.message)) window.location.assign("/ahoraxy");
       else setError(e.message);
@@ -197,6 +208,25 @@ function AdminDashboard() {
       <div className="admin-heading"><div><span className="eyebrow">STORE CONTROL CENTER</span><h1>مدیریت فروشگاه</h1><p>مدیریت کاتالوگ و موجودی NDR BEAUTY</p></div><div className="admin-stat"><strong>{products.length.toLocaleString("fa-IR")}</strong><span>محصول ثبت‌شده</span></div></div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="form-success" role="status">{notice}</p>}
+      <section className="admin-stats-grid" aria-label="آمار فروشگاه">
+        <div className="admin-stat"><strong>{Number(stats.activeProducts || 0).toLocaleString("fa-IR")}</strong><span>محصول فعال</span></div>
+        <div className="admin-stat"><strong>{Number(stats.orders || 0).toLocaleString("fa-IR")}</strong><span>کل سفارش‌ها</span></div>
+        <div className="admin-stat"><strong>{Number(stats.customers || 0).toLocaleString("fa-IR")}</strong><span>مشتری‌ها</span></div>
+        <div className="admin-stat"><strong>{money(stats.confirmedRevenueToman)}</strong><span>فروش تأییدشده</span></div>
+        <div className="admin-stat"><strong>{Number(stats.lowStockProducts || 0).toLocaleString("fa-IR")}</strong><span>محصول کم‌موجود</span></div>
+      </section>
+      <section className="admin-panel">
+        <div className="panel-title"><h2>آخرین سفارش‌ها</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
+        {orders.length === 0 ? <p className="admin-empty">هنوز سفارشی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>شماره سفارش</th><th>مشتری</th><th>تلفن</th><th>مبلغ</th><th>وضعیت</th><th>تعداد اقلام</th></tr></thead><tbody>
+          {orders.map(order => <tr key={order.id}><td>{order.order_number}</td><td>{order.customer_name}</td><td>{order.customer_phone}</td><td>{money(order.total_toman)}</td><td><span className="order-status">{order.status}</span></td><td>{Number(order.item_count || 0).toLocaleString("fa-IR")}</td></tr>)}
+        </tbody></table></div>}
+      </section>
+      <section className="admin-panel">
+        <div className="panel-title"><h2>مشتری‌ها</h2><span className="admin-muted">{customers.length.toLocaleString("fa-IR")} حساب</span></div>
+        {customers.length === 0 ? <p className="admin-empty">هنوز مشتری ثبت‌نام نکرده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>نام مشتری</th><th>شماره موبایل</th><th>تعداد سفارش</th><th>خرید تأییدشده</th></tr></thead><tbody>
+          {customers.map(customer => <tr key={customer.id}><td>{customer.full_name}</td><td>{customer.phone || "—"}</td><td>{Number(customer.order_count || 0).toLocaleString("fa-IR")}</td><td>{money(customer.confirmed_spend_toman)}</td></tr>)}
+        </tbody></table></div>}
+      </section>
       <section className="admin-panel">
         <h2>افزودن محصول</h2>
         <form className="product-form" onSubmit={addProduct}>
