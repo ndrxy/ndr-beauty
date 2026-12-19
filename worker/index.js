@@ -422,12 +422,24 @@ async function handleApi(request, env, url) {
 
     const receiptId = crypto.randomUUID();
     const now = Math.floor(Date.now() / 1000);
-    await env.DB.prepare(
-      "INSERT INTO payment_receipts (id, order_id, object_key, content_type, file_size, data_base64, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)"
-    ).bind(receiptId, orderId, receiptId, contentType, bytes.length, dataBase64, now).run();
-    await env.DB.prepare(
-      "UPDATE orders SET status = 'payment_review', updated_at = ? WHERE id = ?"
-    ).bind(now, orderId).run();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO payment_receipts (id, order_id, object_key, content_type, file_size, data_base64, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)"
+      ).bind(receiptId, orderId, receiptId, contentType, bytes.length, dataBase64, now).run();
+    } catch (insertError) {
+      if (String(insertError?.message || insertError).includes("idx_one_pending_receipt_per_order") ||
+          String(insertError?.message || insertError).includes("UNIQUE constraint failed")) {
+        return error(409, "برای این سفارش یک رسید در انتظار بررسی وجود دارد.");
+      }
+      throw insertError;
+    }
+    const orderUpdated = await env.DB.prepare(
+      "UPDATE orders SET status = 'payment_review', updated_at = ? WHERE id = ? AND user_id = ? AND status IN ('pending_payment','payment_review')"
+    ).bind(now, orderId, user.id).run();
+    if (!orderUpdated.meta.changes) {
+      await env.DB.prepare("DELETE FROM payment_receipts WHERE id = ? AND status = 'pending'").bind(receiptId).run();
+      return error(409, "وضعیت سفارش تغییر کرده است؛ صفحه را تازه‌سازی کنید.");
+    }
     return json({ ok: true, receiptId, status: "pending" }, 201);
   }
 
@@ -506,12 +518,13 @@ async function handleApi(request, env, url) {
       "UPDATE payment_receipts SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'"
     ).bind(status, adminUser.id, reviewNote, now, receiptId).run();
     if (!reviewed.meta.changes) return error(409, "این رسید هم‌زمان توسط مدیر دیگری بررسی شده است.");
-    if (status === "approved") {
-      await env.DB.prepare("UPDATE orders SET status = 'paid', updated_at = ? WHERE id = ? AND status = 'payment_review'")
-        .bind(now, receipt.order_id).run();
-    } else {
-      await env.DB.prepare("UPDATE orders SET status = 'pending_payment', updated_at = ? WHERE id = ? AND status = 'payment_review'")
-        .bind(now, receipt.order_id).run();
+    const orderUpdated = status === "approved"
+      ? await env.DB.prepare("UPDATE orders SET status = 'paid', updated_at = ? WHERE id = ? AND status = 'payment_review'").bind(now, receipt.order_id).run()
+      : await env.DB.prepare("UPDATE orders SET status = 'pending_payment', updated_at = ? WHERE id = ? AND status = 'payment_review'").bind(now, receipt.order_id).run();
+    if (!orderUpdated.meta.changes) {
+      await env.DB.prepare("UPDATE payment_receipts SET status = 'pending', reviewed_by = NULL, review_note = '', reviewed_at = NULL WHERE id = ? AND status = ?")
+        .bind(receiptId, status).run();
+      return error(409, "وضعیت سفارش تغییر کرده است؛ رسید بررسی نشد.");
     }
     await env.DB.prepare(
       "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'payment_receipt_reviewed', 'payment_receipt', ?, ?, ?)"
