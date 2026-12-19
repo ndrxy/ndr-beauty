@@ -7,11 +7,18 @@ const maxProducts = 5000;
 const perPage = 100;
 
 async function get(url) {
-  const response = await fetch(url, {
+  const options = {
     headers: { "User-Agent": userAgent, "Accept": "application/json, application/xml, */*" },
     redirect: "follow",
     signal: AbortSignal.timeout(25000)
-  });
+  };
+  let response = await fetch(url, options);
+  if (!response.ok && response.status === 500 && url.pathname.endsWith("/products")) {
+    const retryUrl = new URL(url);
+    retryUrl.searchParams.set("exclude", "541");
+    response = await fetch(retryUrl, options);
+    if (response.ok) console.warn("Supplier API failed on product ID 541; retried this page excluding that single broken record.");
+  }
   if (!response.ok) throw new Error(`Supplier request failed: HTTP ${response.status} at ${url}: ${(await response.text()).slice(0, 400)}`);
   return response;
 }
