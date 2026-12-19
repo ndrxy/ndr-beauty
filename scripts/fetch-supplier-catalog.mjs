@@ -38,10 +38,32 @@ for (const line of robots.split(/\r?\n/)) {
 
 const products = [];
 let page = 1, totalPages = null, reportedTotal = null;
+let problematicProduct = null;
+try {
+  const single = await get(new URL("/wp-json/wc/store/v1/products/541", base));
+  problematicProduct = await single.json();
+  if (problematicProduct?.id) console.log("Recovered product 541 through its individual endpoint.");
+} catch {
+  try {
+    const single = await get(new URL("/wp-json/wp/v2/product/541", base));
+    const post = await single.json();
+    if (post?.id) {
+      problematicProduct = {
+        id: post.id, name: post.title?.rendered || "", slug: post.slug || "",
+        description: post.content?.rendered || "", short_description: post.excerpt?.rendered || "",
+        permalink: post.link || "", prices: null, categories: [], images: []
+      };
+      console.log("Recovered product 541 metadata through the WordPress REST API; its price will require manual verification.");
+    }
+  } catch {
+    console.log("Product 541 could not be recovered individually; it will be reported as unavailable.");
+  }
+}
 while (products.length < maxProducts) {
   const url = new URL(endpoint);
   url.searchParams.set("per_page", String(perPage));
   url.searchParams.set("page", String(page));
+  url.searchParams.set("exclude", "541");
   const response = await get(url);
   const batch = await response.json();
   if (!Array.isArray(batch)) throw new Error("Supplier API did not return a product array.");
@@ -56,6 +78,7 @@ while (products.length < maxProducts) {
   if (batch.length < perPage || (totalPages && page >= totalPages)) break;
   page++;
 }
+if (problematicProduct?.id) products.push(problematicProduct);
 if (!products.length) throw new Error("No public supplier products were returned.");
 if (totalPages && page < totalPages && products.length >= maxProducts) throw new Error("Catalog exceeds 5,000-product safety cap; partial import cancelled.");
 
