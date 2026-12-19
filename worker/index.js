@@ -286,7 +286,8 @@ async function handleApi(request, env, url) {
         bankCard: raw.bankCard || "",
         bankAccount: raw.bankAccount || "",
         bankIban: raw.bankIban || "",
-        deliveryNote: raw.deliveryNote || ""
+        deliveryNote: raw.deliveryNote || "",
+        visualBuilder: raw.visualBuilder || null
       }
     });
   }
@@ -605,7 +606,8 @@ async function handleApi(request, env, url) {
       bankCard: "bank_card",
       bankAccount: "bank_account",
       bankIban: "bank_iban",
-      deliveryNote: "delivery_note"
+      deliveryNote: "delivery_note",
+      visualBuilder: "visual_builder"
     };
     const entries = Object.entries(body).filter(([key]) => allowed[key]);
     if (!entries.length) return error(400, "هیچ تنظیم قابل ذخیره‌ای ارسال نشده است.");
@@ -614,7 +616,7 @@ async function handleApi(request, env, url) {
     for (const [key, value] of entries) {
       if (key === "shippingFeeToman") {
         if (!Number.isSafeInteger(value) || value < 0 || value > 100000000) return error(400, "هزینه ارسال معتبر نیست.");
-      } else if (typeof value !== "string" || value.length > 300) {
+      } else if (key === "visualBuilder") {\n        if (!value || typeof value !== "object" || Array.isArray(value) || JSON.stringify(value).length > 12000) return error(400, "تنظیمات طراحی معتبر نیست.");\n      } else if (typeof value !== "string" || value.length > 300) {
         return error(400, "یکی از مقادیر تنظیمات معتبر نیست.");
       }
       statements.push(env.DB.prepare(
