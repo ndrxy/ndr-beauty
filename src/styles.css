@@ -855,3 +855,16 @@ footer .footer-links { flex-direction: row; flex-wrap: wrap; gap: 20px; }
 .receipt-actions { display: flex; gap: 8px; align-items: center; }
 .receipt-actions .primary-button { margin: 0; flex: 1; cursor: pointer; font-size: 10px; padding: 9px; }
 .receipt-actions .danger-button { flex: 1; padding: 9px; }
+
+.receipt-admin-list { display: grid; gap: 14px; }
+.receipt-admin-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 220px); gap: 16px; padding: 16px; border: 1px solid #e8ddcb; background: #fffefa; }
+.receipt-admin-meta { display: grid; align-content: start; gap: 7px; color: #85745a; font-size: 11px; line-height: 1.8; }
+.receipt-admin-meta strong { color: #594a35; font-size: 14px; }
+.receipt-image-link { display: block; min-height: 120px; background: #f3ebdd; }
+.receipt-image-link img { display: block; width: 100%; max-height: 240px; object-fit: contain; }
+.receipt-actions { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; grid-column: 1 / -1; }
+.receipt-actions button { border: 0; cursor: pointer; }
+@media (max-width: 600px) {
+  .receipt-admin-card { grid-template-columns: 1fr; }
+  .receipt-image-link { max-width: 100%; }
+}
