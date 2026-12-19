@@ -153,6 +153,31 @@ function RegisterPage() {
   const [form, setForm] = useState({ fullName: "", phone: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  async function syncSupplierCatalogue() {
+    if (supplierSyncBusy) return;
+    setError(""); setNotice(""); setSupplierSyncBusy(true); setSupplierSyncProgress("اتصال به کاتالوگ استار آرایشی...");
+    let page = 1, imported = 0, skipped = 0, received = 0;
+    try {
+      while (page <= 100) {
+        const result = await request("/api/admin/products/import-supplier", {
+          method: "POST",
+          body: JSON.stringify({ page })
+        });
+        imported += Number(result.imported || 0);
+        skipped += Number(result.skipped || 0);
+        received += Number(result.received || 0);
+        setSupplierSyncProgress(`صفحه ${page.toLocaleString("fa-IR")} · ${received.toLocaleString("fa-IR")} محصول بررسی شد...`);
+        if (!result.hasMore) break;
+        page++;
+      }
+      if (page > 100) throw new Error("برای جلوگیری از اجرای نامحدود، همگام‌سازی پس از ۱۰۰ صفحه متوقف شد.");
+      setNotice(`همگام‌سازی تمام شد: ${imported.toLocaleString("fa-IR")} محصول جدید ثبت شد، ${skipped.toLocaleString("fa-IR")} مورد تکراری بود. قیمت فروش و موجودی صفر است؛ محصولات تا قیمت‌گذاری و فعال‌سازی مخفی می‌مانند. تصاویر و توضیحات منبع کپی نشده‌اند.`);
+      await load();
+    } catch (e) {
+      setError(e.message + (imported ? ` تا اینجا ${imported.toLocaleString("fa-IR")} محصول ثبت شده است.` : ""));
+    } finally { setSupplierSyncBusy(false); setSupplierSyncProgress(""); }
+  }
+
   function change(key, value) { setForm(current => ({ ...current, [key]: value })); }
   async function submit(event) {
     event.preventDefault();
@@ -293,6 +318,8 @@ function AdminDashboard() {
   const [importFile, setImportFile] = useState(null);
   const [importBusy, setImportBusy] = useState(false);
   const [importProgress, setImportProgress] = useState("");
+  const [supplierSyncBusy, setSupplierSyncBusy] = useState(false);
+  const [supplierSyncProgress, setSupplierSyncProgress] = useState("");
   const [stats, setStats] = useState({ activeProducts: 0, customers: 0, orders: 0, confirmedRevenueToman: 0, lowStockProducts: 0 });
   const [settings, setSettings] = useState({ storeName: "NDR BEAUTY", supportPhone: "", shippingFeeToman: 0, bankName: "", bankOwner: "", bankCard: "", bankAccount: "", bankIban: "", deliveryNote: "" });
   const [loading, setLoading] = useState(true);
@@ -522,6 +549,12 @@ function AdminDashboard() {
         {customers.length === 0 ? <p className="admin-empty">هنوز مشتری ثبت‌نام نکرده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>نام مشتری</th><th>شماره موبایل</th><th>تعداد سفارش</th><th>خرید تأییدشده</th></tr></thead><tbody>
           {customers.map(customer => <tr key={customer.id}><td>{customer.full_name}</td><td>{customer.phone || "—"}</td><td>{Number(customer.order_count || 0).toLocaleString("fa-IR")}</td><td>{money(customer.confirmed_spend_toman)}</td></tr>)}
         </tbody></table></div>}
+      </section>
+      <section className="admin-panel">
+        <h2>همگام‌سازی مستقیم کاتالوگ استار آرایشی</h2>
+        <p className="admin-footnote">محصولات عمومی تأمین‌کننده به‌صورت صفحه‌ای دریافت می‌شوند. فقط نام، دسته‌بندی، شناسه و لینک منبع ثبت می‌شود؛ قیمت فروش، موجودی، تصویر و توضیحات کپی نمی‌شوند. محصولات جدید مخفی می‌مانند تا اطلاعات فروش و حقوق استفاده از تصاویر بررسی شود.</p>
+        <button className="primary-button" type="button" disabled={supplierSyncBusy} onClick={syncSupplierCatalogue}>{supplierSyncBusy ? "در حال همگام‌سازی..." : "دریافت همه محصولات استار آرایشی"}</button>
+        {supplierSyncProgress && <p className="admin-muted" role="status">{supplierSyncProgress}</p>}
       </section>
       <section className="admin-panel">
         <h2>ورود گروهی کاتالوگ از CSV</h2>
