@@ -78,6 +78,16 @@ describe("NDR BEAUTY Worker API", () => {
     expect(response.status).toBe(503);
   });
 
+  it("includes minimum purchase quantity in the public product catalogue", async () => {
+    let sql = "";
+    const DB = { prepare(query) { sql = query; return { bind() { return this; }, all: async () => ({ results: [{ id: "product-1", min_order_quantity: 3 }] }) }; } };
+    const response = await call("/api/products", {}, { APP_ENV: "test", DB });
+    const data = await response.json();
+    expect(response.status).toBe(200);
+    expect(sql).toContain("min_order_quantity");
+    expect(data.products[0].min_order_quantity).toBe(3);
+  });
+
   it("does not allow admin product access without an authenticated admin session", async () => {
     const response = await call("/api/admin/products");
     expect(response.status).toBe(403);
