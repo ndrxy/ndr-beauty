@@ -167,7 +167,7 @@ async function handleApi(request, env, url) {
     if (!env.DB) return error(503, "پایگاه داده متصل نیست.");
     const body = await readJson(request);
     const password = String(body?.password || "");
-    if (password.length < 13 || password.length > 1024) return error(400, "رمز مدیر باید حداقل ۱۳ نویسه باشد.");
+    if (!password || password.length > 1024) return error(400, "رمز مدیر معتبر نیست.");
     const existing = await env.DB.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first();
     if (existing) return error(409, "مدیر قبلاً ساخته شده است.");
     const username = env.ADMIN_USERNAME || "AhoraXY0";
@@ -189,7 +189,7 @@ async function handleApi(request, env, url) {
     const password = String(body.password || "");
     if (fullName.length < 2 || fullName.length > 100) return error(400, "نام و نام خانوادگی معتبر نیست.");
     if (!/^09\d{9}$/.test(phone)) return error(400, "شماره موبایل معتبر نیست.");
-    if (password.length < 10 || password.length > 128) return error(400, "رمز عبور باید حداقل ۱۰ نویسه باشد.");
+    if (!password || password.length > 128) return error(400, "رمز عبور معتبر نیست.");
     const existing = await env.DB.prepare("SELECT id FROM users WHERE phone = ? OR username = ?").bind(phone, phone).first();
     if (existing) return error(409, "این شماره موبایل قبلاً ثبت شده است.");
     const now = Math.floor(Date.now() / 1000);
@@ -241,7 +241,7 @@ async function handleApi(request, env, url) {
     if (!body) return error(400, "درخواست نامعتبر است.");
     const currentPassword = String(body.currentPassword || "");
     const newPassword = String(body.newPassword || "");
-    if (newPassword.length < 13 || newPassword.length > 1024) return error(400, "رمز جدید باید حداقل ۱۳ نویسه باشد.");
+    if (!newPassword || newPassword.length > 1024) return error(400, "رمز جدید معتبر نیست.");
     const account = await env.DB.prepare("SELECT password_hash FROM users WHERE id = ?").bind(user.id).first();
     if (!account || !(await verifyPassword(currentPassword, account.password_hash))) return error(401, "رمز فعلی صحیح نیست.");
     const passwordHash = await hashPassword(newPassword);
