@@ -139,3 +139,20 @@ console.log("Supplier currency sample:", JSON.stringify(priced[0] && {
   symbol: priced[0].currencySymbol,
   suffix: priced[0].currencySuffix
 }));
+
+const sample = safeProducts.find(product => product.permalink);
+if (sample) {
+  try {
+    const pageResponse = await get(sample.permalink);
+    const html = await pageResponse.text();
+    const markers = ["ویژگی های کالا", "ویژگی‌های کالا", "حداقل خرید", "حداقل تعداد", "مانده در انبار", "تعداد مانده", "موجودی", "stock"];
+    const snippets = [];
+    for (const marker of markers) {
+      const index = html.toLowerCase().indexOf(marker.toLowerCase());
+      if (index >= 0) snippets.push({ marker, snippet: html.slice(Math.max(0, index - 350), Math.min(html.length, index + 650)).replace(/\\s+/g, " ").slice(0, 1000) });
+    }
+    console.log("Supplier product-page diagnostic:", JSON.stringify({ url: sample.permalink, status: pageResponse.status, htmlLength: html.length, snippets }));
+  } catch (diagnosticError) {
+    console.warn("Supplier product-page diagnostic failed:", String(diagnosticError).slice(0, 250));
+  }
+}
