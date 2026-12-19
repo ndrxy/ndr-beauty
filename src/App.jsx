@@ -52,7 +52,7 @@ function LoginPage({ admin = false }) {
       if (!admin && result.user?.role === "admin") {
         window.location.assign("/ahoraxy/dashboard");
       } else {
-        window.location.assign(admin ? "/ahoraxy/dashboard" : "/");
+        window.location.assign(admin ? "/ahoraxy/dashboard" : "/account");
       }
     } catch (e) {
       setError(e.message);
@@ -90,7 +90,7 @@ function RegisterPage() {
     setBusy(true);
     try {
       await request("/api/auth/register", { method: "POST", body: JSON.stringify(form) });
-      window.location.assign("/");
+      window.location.assign("/account");
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -103,6 +103,40 @@ function RegisterPage() {
       <button className="primary-button auth-submit" disabled={busy}>{busy ? "در حال ثبت..." : "ثبت‌نام"}</button>
     </form>
   </AuthLayout>;
+}
+
+function CustomerAccount() {
+  const [user, setUser] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    Promise.all([request("/api/auth/me"), request("/api/orders")])
+      .then(([me, data]) => { setUser(me.user); setOrders(data.orders || []); })
+      .catch(e => {
+        if (e.message.includes("وارد حساب")) window.location.assign("/login");
+        else setError(e.message);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function logout() {
+    await request("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
+    window.location.assign("/");
+  }
+
+  return <main className="admin-shell">
+    <header className="admin-topbar"><Brand /><div className="admin-user"><span>{user?.full_name || "حساب کاربری"}</span><button className="secondary-button" onClick={logout}>خروج</button><a href="/">بازگشت به فروشگاه</a></div></header>
+    <div className="admin-content">
+      <div className="admin-heading"><div><span className="eyebrow">MY ACCOUNT</span><h1>حساب کاربری من</h1><p>مشاهده و پیگیری سفارش‌های ثبت‌شده</p></div><div className="admin-stat"><strong>{orders.length.toLocaleString("fa-IR")}</strong><span>سفارش ثبت‌شده</span></div></div>
+      {error && <p className="form-error">{error}</p>}
+      {loading ? <p>در حال دریافت اطلاعات...</p> : orders.length === 0 ? <section className="admin-panel"><p className="admin-empty">هنوز سفارشی ثبت نکرده‌اید.</p><a className="primary-button" href="/#products">مشاهده محصولات</a></section> :
+        <section className="admin-panel"><h2>سفارش‌های من</h2><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>شماره سفارش</th><th>تاریخ ثبت</th><th>مبلغ</th><th>وضعیت</th></tr></thead><tbody>
+          {orders.map(order => <tr key={order.id}><td>{order.order_number}</td><td>{new Date(order.created_at * 1000).toLocaleDateString("fa-IR")}</td><td>{money(order.total_toman)}</td><td>{({ pending_payment: "در انتظار پرداخت", payment_review: "در انتظار بررسی پرداخت", paid: "پرداخت‌شده", processing: "در حال آماده‌سازی", shipped: "ارسال‌شده", delivered: "تحویل‌شده", cancelled: "لغوشده", refunded: "مرجوع‌شده" })[order.status] || order.status}</td></tr>)}
+        </tbody></table></div></section>}
+    </div>
+  </main>;
 }
 
 function AdminDashboard() {
@@ -393,7 +427,7 @@ function Storefront() {
       </nav>
       <div className="header-actions">
         <label className="header-search"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="جست‌وجوی محصولات..." aria-label="جست‌وجوی محصولات" /></label>
-        <a className="account-link" href="/login">حساب کاربری</a>
+        <a className="account-link" href="/account">حساب کاربری</a>
         <button className="cart-button" type="button" onClick={() => { setCheckoutError(""); setOrderConfirmation(null); setCheckoutOpen(true); }}><span>سبد خرید</span><span className="cart-count">{cart.length}</span></button>
       </div>
     </header>
@@ -462,5 +496,6 @@ export default function App() {
   if (path === "/ahoraxy") return <LoginPage admin />;
   if (path === "/login") return <LoginPage />;
   if (path === "/register") return <RegisterPage />;
+  if (path === "/account") return <CustomerAccount />;
   return <Storefront />;
 }
