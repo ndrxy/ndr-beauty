@@ -195,7 +195,7 @@ function RegisterPage() {
     <form className="auth-form" onSubmit={submit}>
       <label>نام و نام خانوادگی<input required minLength="2" maxLength="100" value={form.fullName} onChange={e => change("fullName", e.target.value)} /></label>
       <label>شماره موبایل<input required inputMode="numeric" pattern="09[0-9]{9}" placeholder="09xxxxxxxxx" value={form.phone} onChange={e => change("phone", e.target.value)} /></label>
-      <label>رمز عبور<input required type="password" minLength="10" maxLength="128" autoComplete="new-password" value={form.password} onChange={e => change("password", e.target.value)} /></label>
+      <label>رمز عبور<input required type="password" maxLength="128" autoComplete="new-password" value={form.password} onChange={e => change("password", e.target.value)} /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="primary-button auth-submit" disabled={busy}>{busy ? "در حال ثبت..." : "ثبت‌نام"}</button>
     </form>
@@ -231,8 +231,8 @@ function AdminSetupPage() {
   return <AuthLayout title="راه‌اندازی مدیر" subtitle="این مرحله فقط یک بار و با کلید محرمانه راه‌اندازی انجام می‌شود." footer={<a href="/ahoraxy">بازگشت به ورود مدیریت</a>}>
     <form className="auth-form" onSubmit={submit}>
       <label>کلید محرمانه راه‌اندازی<input required type="password" autoComplete="off" value={setupKey} onChange={e => setSetupKey(e.target.value)} /></label>
-      <label>رمز عبور مدیر (حداقل ۱۳ نویسه)<input required type="password" minLength="13" maxLength="1024" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
-      <label>تکرار رمز عبور<input required type="password" minLength="13" maxLength="1024" autoComplete="new-password" value={repeatPassword} onChange={e => setRepeatPassword(e.target.value)} /></label>
+      <label>رمز عبور مدیر<input required type="password" maxLength="1024" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
+      <label>تکرار رمز عبور<input required type="password" maxLength="1024" autoComplete="new-password" value={repeatPassword} onChange={e => setRepeatPassword(e.target.value)} /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="primary-button auth-submit" disabled={busy}>{busy ? "در حال راه‌اندازی..." : "ساخت حساب مدیر"}</button>
     </form>
