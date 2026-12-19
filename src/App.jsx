@@ -644,6 +644,7 @@ function Storefront() {
   const categoryPath = value => "/category/" + encodeURIComponent(value);
   const [cart, setCart] = useState([]);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutStep, setCheckoutStep] = useState("cart");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState("");
@@ -763,13 +764,13 @@ function Storefront() {
       <div className="header-actions">
         <form className="header-search" action="/search" method="get"><span aria-hidden="true">⌕</span><input name="q" defaultValue={routeSearch} placeholder="نام، برند یا دسته محصول..." aria-label="جست‌وجوی نام، برند یا دسته محصولات" /><button type="submit" className="search-submit" aria-label="جست‌وجو">←</button></form>
         <a className="account-link" href="/account">حساب کاربری</a>
-        <button className="cart-button" type="button" onClick={() => { setCheckoutError(""); setOrderConfirmation(null); setCheckoutOpen(true); }}><span>سبد خرید</span><span className="cart-count">{cart.length}</span></button>
+        <button className="cart-button" type="button" onClick={() => { setCheckoutError(""); setOrderConfirmation(null); setCheckoutStep("cart"); setCheckoutOpen(true); }}><span>سبد خرید</span><span className="cart-count">{cart.length}</span></button>
       </div>
     </header>
-    <button className="floating-cart" type="button" aria-label="باز کردن سبد خرید" onClick={() => { setCheckoutError(""); setOrderConfirmation(null); setCheckoutOpen(true); }}><span className="floating-cart-icon" aria-hidden="true">♧</span>{cart.length > 0 && <span className="floating-cart-count">{cart.length.toLocaleString("fa-IR")}</span>}</button>
+    <button className="floating-cart" type="button" aria-label="باز کردن سبد خرید" onClick={() => { setCheckoutError(""); setOrderConfirmation(null); setCheckoutStep("cart"); setCheckoutOpen(true); }}><span className="floating-cart-icon" aria-hidden="true">♧</span>{cart.length > 0 && <span className="floating-cart-count">{cart.length.toLocaleString("fa-IR")}</span>}</button>
     {checkoutOpen && <div className="checkout-overlay" role="presentation" onClick={event => { if (event.target === event.currentTarget) setCheckoutOpen(false); }}>
       <section className="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
-        <div className="checkout-heading"><div><span className="eyebrow">NDR BEAUTY CHECKOUT</span><h2 id="checkout-title">{orderConfirmation ? "سفارش شما ثبت شد" : "سبد خرید و ثبت سفارش"}</h2></div><button className="checkout-close" type="button" onClick={() => setCheckoutOpen(false)} aria-label="بستن">×</button></div>
+        <div className="checkout-heading"><div><span className="eyebrow">NDR BEAUTY CHECKOUT</span><h2 id="checkout-title">{orderConfirmation ? "سفارش شما ثبت شد" : checkoutStep === "cart" ? "سبد خرید" : "اطلاعات ارسال سفارش"}</h2></div><button className="checkout-close" type="button" onClick={() => setCheckoutOpen(false)} aria-label="بستن">×</button></div>
         {orderConfirmation ? <div className="order-confirmation">
           <p>شماره سفارش: <strong>{orderConfirmation.order?.orderNumber}</strong></p>
           <p>مبلغ قابل پرداخت: <strong>{money(orderConfirmation.order?.totalToman)}</strong></p>
@@ -795,23 +796,29 @@ function Storefront() {
           </div>
           <button className="primary-button" type="button" onClick={() => setCheckoutOpen(false)}>بازگشت به فروشگاه</button>
         </div> : <>
-          {cartItems.length === 0 ? <p className="admin-empty">سبد خرید خالی است.</p> : <div className="checkout-items">
-            {cartItems.map(({ product, quantity }) => <div className="checkout-item" key={product.id}>
-              <div className="cart-line-main">{product.image_url && <img src={optimizedImageUrl(product.image_url, 160)} alt={product.name} />}<div><a href={`/product/${product.id}`}><strong>{product.name}</strong></a><small>{money(product.price_toman)}</small></div></div><div className="cart-quantity"><button type="button" aria-label="افزایش تعداد" onClick={() => addToCart(product)}>＋</button><strong>{quantity.toLocaleString("fa-IR")}</strong><button type="button" aria-label="کاهش تعداد" onClick={() => removeFromCart(product.id)}>−</button></div>
-            </div>)}
-            <div className="checkout-totals"><span>جمع محصولات</span><strong>{money(cartSubtotal)}</strong></div>
-            <div className="checkout-totals"><span>هزینه ارسال</span><strong>{money(shippingFee)}</strong></div>
-            <div className="checkout-totals checkout-grand-total"><span>مبلغ نهایی</span><strong>{money(cartTotal)}</strong></div>
-          </div>}
-          <form className="checkout-form" onSubmit={submitOrder}>
-            <label>نام گیرنده<input required minLength="2" maxLength="100" value={checkoutForm.customerName} onChange={e => setCheckoutForm(v => ({ ...v, customerName: e.target.value }))} /></label>
-            <label>شماره موبایل گیرنده<input required inputMode="numeric" pattern="09[0-9]{9}" placeholder="09xxxxxxxxx" value={checkoutForm.customerPhone} onChange={e => setCheckoutForm(v => ({ ...v, customerPhone: e.target.value }))} /></label>
-            <label>کد پستی<input inputMode="numeric" pattern="[0-9]{10}" maxLength="10" value={checkoutForm.postalCode} onChange={e => setCheckoutForm(v => ({ ...v, postalCode: e.target.value }))} /></label>
-            <label className="wide-field">نشانی کامل ارسال<textarea required minLength="10" maxLength="500" rows="3" value={checkoutForm.shippingAddress} onChange={e => setCheckoutForm(v => ({ ...v, shippingAddress: e.target.value }))} /></label>
+          {checkoutStep === "cart" ? <>
+            {cartItems.length === 0 ? <p className="admin-empty">سبد خرید خالی است.</p> : <div className="checkout-items">
+              {cartItems.map(({ product, quantity }) => <div className="checkout-item" key={product.id}>
+                <div className="cart-line-main">{product.image_url && <img src={optimizedImageUrl(product.image_url, 160)} alt={product.name} />}<div><a href={`/product/${product.id}`}><strong>{product.name}</strong></a><small>{money(product.price_toman)}</small></div></div><div className="cart-quantity"><button type="button" aria-label="افزایش تعداد" onClick={() => addToCart(product)}>＋</button><strong>{quantity.toLocaleString("fa-IR")}</strong><button type="button" aria-label="کاهش تعداد" onClick={() => removeFromCart(product.id)}>−</button></div>
+              </div>)}
+              <div className="checkout-totals"><span>جمع محصولات</span><strong>{money(cartSubtotal)}</strong></div>
+              <div className="checkout-totals"><span>هزینه ارسال</span><strong>{money(shippingFee)}</strong></div>
+              <div className="checkout-totals checkout-grand-total"><span>مبلغ نهایی</span><strong>{money(cartTotal)}</strong></div>
+              <button className="primary-button checkout-next" type="button" onClick={() => { setCheckoutError(""); setCheckoutStep("details"); }}>ادامه و ثبت اطلاعات گیرنده</button>
+            </div>}
+          </> : <form className="checkout-form" onSubmit={submitOrder}>
+            <div className="checkout-review-total"><span>مبلغ قابل پرداخت</span><strong>{money(cartTotal)}</strong></div>
+            <label>نام و نام خانوادگی گیرنده<input required minLength="2" maxLength="100" autoComplete="name" value={checkoutForm.customerName} onChange={e => setCheckoutForm(v => ({ ...v, customerName: e.target.value }))} /></label>
+            <label>شماره موبایل گیرنده<input required inputMode="numeric" type="tel" autoComplete="tel" pattern="09[0-9]{9}" placeholder="09xxxxxxxxx" value={checkoutForm.customerPhone} onChange={e => setCheckoutForm(v => ({ ...v, customerPhone: e.target.value }))} /></label>
+            <label>کد پستی (اختیاری)<input inputMode="numeric" autoComplete="postal-code" pattern="[0-9]{10}" maxLength="10" value={checkoutForm.postalCode} onChange={e => setCheckoutForm(v => ({ ...v, postalCode: e.target.value }))} /></label>
+            <label className="wide-field">نشانی کامل ارسال<textarea required minLength="10" maxLength="500" autoComplete="street-address" rows="3" value={checkoutForm.shippingAddress} onChange={e => setCheckoutForm(v => ({ ...v, shippingAddress: e.target.value }))} /></label>
             {checkoutError && <p className="form-error" role="alert">{checkoutError}</p>}
-            <button className="primary-button" disabled={checkoutBusy || !cartItems.length}>{checkoutBusy ? "در حال ثبت سفارش..." : "ثبت سفارش"}</button>
+            <div className="checkout-step-actions">
+              <button className="secondary-button" type="button" onClick={() => setCheckoutStep("cart")}>بازگشت به سبد</button>
+              <button className="primary-button" disabled={checkoutBusy || !cartItems.length}>{checkoutBusy ? "در حال ثبت سفارش..." : "ثبت سفارش"}</button>
+            </div>
             <p className="checkout-hint">برای ثبت سفارش باید وارد حساب کاربری شده باشید.</p>
-          </form>
+          </form>}
         </>}
       </section>
     </div>}
