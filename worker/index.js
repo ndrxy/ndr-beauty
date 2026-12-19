@@ -296,7 +296,7 @@ async function handleApi(request, env, url) {
     if (!env.DB) return error(503, "پایگاه داده متصل نیست.");
     const category = searchParams.get("category");
     const search = searchParams.get("q");
-    let query = "SELECT id, name, slug, description, category, brand, price_toman, compare_at_price_toman, stock_quantity, image_url, is_featured FROM products WHERE is_active = 1";
+    let query = "SELECT id, name, slug, description, category, brand, price_toman, compare_at_price_toman, stock_quantity, min_order_quantity, image_url, is_featured FROM products WHERE is_active = 1";
     const params = [];
     if (category) { query += " AND category = ?"; params.push(category); }
     if (search) { query += " AND (name LIKE ? OR description LIKE ?)"; params.push(`%${search.slice(0, 80)}%`, `%${search.slice(0, 80)}%`); }
