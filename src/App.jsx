@@ -308,7 +308,7 @@ function AdminDashboard() {
   const [notice, setNotice] = useState("");
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", repeatPassword: "" });
   const [passwordBusy, setPasswordBusy] = useState(false);
-  const [form, setForm] = useState({ name: "", category: categories[0], priceToman: "", compareAtPriceToman: "", costToman: "", stockQuantity: "0", imageUrl: "", description: "", brand: "" });
+  const [form, setForm] = useState({ name: "", category: categories[0], priceToman: "", compareAtPriceToman: "", costToman: "", stockQuantity: "0", minOrderQuantity: "1", imageUrl: "", description: "", brand: "" });
 
   async function load() {
     setLoading(true);
@@ -412,9 +412,9 @@ function AdminDashboard() {
     try {
       await request("/api/admin/products", {
         method: "POST",
-        body: JSON.stringify({ ...form, priceToman: Number(form.priceToman), compareAtPriceToman: form.compareAtPriceToman === "" ? null : Number(form.compareAtPriceToman), costToman: form.costToman === "" ? null : Number(form.costToman), stockQuantity: Number(form.stockQuantity) })
+        body: JSON.stringify({ ...form, priceToman: Number(form.priceToman), compareAtPriceToman: form.compareAtPriceToman === "" ? null : Number(form.compareAtPriceToman), costToman: form.costToman === "" ? null : Number(form.costToman), stockQuantity: Number(form.stockQuantity), minOrderQuantity: Number(form.minOrderQuantity) })
       });
-      setForm({ name: "", category: categories[0], priceToman: "", compareAtPriceToman: "", costToman: "", stockQuantity: "0", imageUrl: "", description: "", brand: "" });
+      setForm({ name: "", category: categories[0], priceToman: "", compareAtPriceToman: "", costToman: "", stockQuantity: "0", minOrderQuantity: "1", imageUrl: "", description: "", brand: "" });
       setNotice("محصول ثبت شد.");
       await load();
     } catch (e) { setError(e.message); }
@@ -611,6 +611,7 @@ function AdminDashboard() {
           <label>قیمت قبل از تخفیف (اختیاری)<input type="number" min="0" step="1" value={form.compareAtPriceToman} onChange={e => change("compareAtPriceToman", e.target.value)} /></label>
           <label>قیمت خرید / بهای تمام‌شده (محرمانه)<input type="number" min="0" step="1" value={form.costToman} onChange={e => change("costToman", e.target.value)} /></label>
           <label>موجودی<input type="number" min="0" step="1" value={form.stockQuantity} onChange={e => change("stockQuantity", e.target.value)} /></label>
+          <label>حداقل تعداد خرید<input type="number" min="1" max="20" step="1" value={form.minOrderQuantity} onChange={e => change("minOrderQuantity", e.target.value)} /><small>برای خرید بدون محدودیت، عدد ۱ را وارد کنید.</small></label>
           <label>برند<input value={form.brand} onChange={e => change("brand", e.target.value)} /></label>
           <label>آدرس تصویر<input type="url" value={form.imageUrl} onChange={e => change("imageUrl", e.target.value)} placeholder="https://..." /></label>
           <label className="wide-field">توضیحات<textarea rows="3" value={form.description} onChange={e => change("description", e.target.value)} /></label>
@@ -643,7 +644,7 @@ function AdminDashboard() {
       </section>
       <section className="admin-panel">
         <div className="panel-title"><h2>محصولات فروشگاه</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
-        {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>تصویر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+        {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>حداقل خرید</th><th>تصویر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
           {products.map(product => <tr key={product.id}>
             <td><strong>{product.name}</strong><small>{product.brand || "—"}</small>{product.supplier_url && <small><a href={product.supplier_url} target="_blank" rel="noreferrer">مشاهده منبع تأمین</a></small>}</td>
             <td>{product.category}</td>
@@ -651,6 +652,7 @@ function AdminDashboard() {
             <td><input aria-label={`قیمت خرید ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.cost_toman ?? ""} onBlur={e => { const value = e.target.value === "" ? null : Number(e.target.value); if (value !== product.cost_toman) updateProduct(product.id, { costToman: value }); }} /></td>
             <td><input aria-label={`قیمت قبل از تخفیف ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.compare_at_price_toman ?? ""} onBlur={e => { const value = e.target.value === "" ? null : Number(e.target.value); if (value !== product.compare_at_price_toman) updateProduct(product.id, { compareAtPriceToman: value }); }} /></td>
             <td><input aria-label={`موجودی ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.stock_quantity} onBlur={e => { if (Number(e.target.value) !== product.stock_quantity) updateProduct(product.id, { stockQuantity: Number(e.target.value) }); }} /></td>
+            <td><input aria-label={`حداقل خرید ${product.name}`} className="table-input" type="number" min="1" max="20" defaultValue={product.min_order_quantity || 1} onBlur={e => { if (Number(e.target.value) !== Number(product.min_order_quantity || 1)) updateProduct(product.id, { minOrderQuantity: Number(e.target.value) }); }} /></td>
             <td><input aria-label={`لینک تصویر ${product.name}`} className="table-input" type="url" defaultValue={product.image_url || ""} placeholder="https://" onBlur={e => { if (e.target.value !== (product.image_url || "")) updateProduct(product.id, { imageUrl: e.target.value }); }} /></td>
             <td>{Number(product.price_toman) === 0 ? "مخفی · نیازمند قیمت‌گذاری" : product.is_active ? "فعال" : "مخفی"}</td>
             <td className="product-admin-actions">
