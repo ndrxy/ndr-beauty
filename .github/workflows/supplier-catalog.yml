@@ -25,7 +25,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Fetch complete public supplier catalogue
+      - name: Fetch catalogue and sync exact stock and minimum quantities to staging D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node scripts/fetch-supplier-catalog.mjs
       - name: Commit catalogue snapshot
         run: |
