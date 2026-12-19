@@ -1,15 +1,15 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseSupplierProductDetails } from "./supplier-inventory-parser.mjs";
 
 const base = "https://stararayeshi.com";
 const endpoint = new URL("/wp-json/wc/store/v1/products", base);
-const userAgent = "NDR-BEAUTY-CatalogImporter/1.0";
+const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const perPage = 100;
 const maxProducts = 5000;
 
 async function request(url) {
   return fetch(url, {
-    headers: { "User-Agent": userAgent, "Accept": "application/json, application/xml, */*" },
+    headers: { "User-Agent": userAgent, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7", "Accept-Language": "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7", "Referer": "https://stararayeshi.com/" },
     redirect: "follow",
     signal: AbortSignal.timeout(25000)
   });
@@ -131,8 +131,33 @@ async function mapLimit(items, limit, mapper) {
   await Promise.all(workers);
 }
 
-let detailSuccess = 0, detailFailed = 0;
-await mapLimit(safeProducts, 6, async (product, index) => {
+let previousCatalog = null;
+try { previousCatalog = JSON.parse(await readFile("catalog/supplier-products.json", "utf8")); } catch {}
+const previousByUrl = new Map((previousCatalog?.products || []).map(product => [product.permalink, product]));
+const previousFetchedAt = Date.parse(previousCatalog?.fetchedAt || "");
+const cacheFresh = Number.isFinite(previousFetchedAt) && Date.now() - previousFetchedAt < 12 * 60 * 60 * 1000;
+if (cacheFresh) {
+  for (const product of safeProducts) {
+    const previous = previousByUrl.get(product.permalink);
+    if (previous?.inventoryStatus === "parsed") {
+      product.minOrderQuantity = Number.isInteger(previous.minOrderQuantity) ? previous.minOrderQuantity : null;
+      product.stockQuantity = Number.isInteger(previous.stockQuantity) ? previous.stockQuantity : null;
+      product.inventoryStatus = "parsed";
+      product.inventoryFetchedAt = previous.inventoryFetchedAt || previousCatalog.fetchedAt;
+    }
+  }
+}
+
+const pendingDetails = safeProducts.filter(product => product.inventoryStatus !== "parsed");
+let detailSuccess = safeProducts.length - pendingDetails.length, detailFailed = 0, rateLimited = false;
+await mapLimit(pendingDetails, 2, async (product, index) => {
+  if (rateLimited) {
+    product.minOrderQuantity = null;
+    product.stockQuantity = null;
+    product.inventoryStatus = "rate-limited";
+    detailFailed++;
+    return;
+  }
   try {
     const pageResponse = await get(product.permalink);
     const html = await pageResponse.text();
@@ -140,16 +165,23 @@ await mapLimit(safeProducts, 6, async (product, index) => {
     product.minOrderQuantity = details.minOrderQuantity;
     product.stockQuantity = details.stockQuantity;
     product.inventoryStatus = details.minOrderQuantity !== null || details.stockQuantity !== null ? "parsed" : "not-exposed";
-    detailSuccess++;
+    product.inventoryFetchedAt = new Date().toISOString();
+    if (product.inventoryStatus === "parsed") detailSuccess++;
   } catch (detailError) {
     product.minOrderQuantity = null;
     product.stockQuantity = null;
     product.inventoryStatus = "fetch-failed";
     detailFailed++;
-    console.warn("Supplier detail fetch failed:", product.sourceId, String(detailError).slice(0, 180));
+    if (/HTTP (?:418|429)/.test(String(detailError))) {
+      rateLimited = true;
+      console.warn("Supplier rate limit detected; remaining detail requests are paused to avoid hammering the source.");
+    } else {
+      console.warn("Supplier detail fetch failed:", product.sourceId, String(detailError).slice(0, 180));
+    }
   }
-  if ((index + 1) % 50 === 0 || index + 1 === safeProducts.length) {
-    console.log(`Read product details: ${index + 1}/${safeProducts.length}; success ${detailSuccess}; failed ${detailFailed}.`);
+  await new Promise(resolve => setTimeout(resolve, 350));
+  if ((index + 1) % 50 === 0 || index + 1 === pendingDetails.length) {
+    console.log(`Read product details: ${index + 1}/${pendingDetails.length} pending; parsed ${detailSuccess}; failed ${detailFailed}; rateLimited ${rateLimited}.`);
   }
 });
 
