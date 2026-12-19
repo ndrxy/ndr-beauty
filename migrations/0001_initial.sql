@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   product_id TEXT REFERENCES products(id),
   product_name TEXT NOT NULL,
   unit_price_toman INTEGER NOT NULL CHECK (unit_price_toman >= 0),
+  unit_cost_toman INTEGER CHECK (unit_cost_toman IS NULL OR unit_cost_toman >= 0),
   quantity INTEGER NOT NULL CHECK (quantity > 0),
   line_total_toman INTEGER NOT NULL CHECK (line_total_toman >= 0)
 );
