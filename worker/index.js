@@ -587,7 +587,7 @@ async function handleApi(request, env, url) {
     const names = {
       store_name: "storeName", support_phone: "supportPhone", shipping_fee_toman: "shippingFeeToman",
       bank_name: "bankName", bank_owner: "bankOwner", bank_card: "bankCard",
-      bank_account: "bankAccount", bank_iban: "bankIban", delivery_note: "deliveryNote"
+      bank_account: "bankAccount", bank_iban: "bankIban", delivery_note: "deliveryNote", visual_builder: "visualBuilder"
     };
     for (const row of result.results || []) {
       try { settings[names[row.key] || row.key] = JSON.parse(row.value_json); } catch { settings[names[row.key] || row.key] = null; }
