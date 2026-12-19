@@ -336,14 +336,14 @@ async function handleApi(request, env, url) {
     let subtotal = 0;
     for (const [productId, quantity] of quantities) {
       const product = await env.DB.prepare(
-        "SELECT id, name, price_toman, stock_quantity FROM products WHERE id = ? AND is_active = 1"
+        "SELECT id, name, price_toman, cost_toman, stock_quantity FROM products WHERE id = ? AND is_active = 1"
       ).bind(productId).first();
       if (!product) return error(409, "یکی از محصولات دیگر در دسترس نیست.");
       if (product.stock_quantity < quantity) return error(409, `موجودی محصول «${product.name}» کافی نیست.`);
       const lineTotal = product.price_toman * quantity;
       if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(subtotal + lineTotal)) return error(400, "مبلغ سفارش بیش از حد مجاز است.");
       subtotal += lineTotal;
-      items.push({ productId, name: product.name, unitPrice: product.price_toman, quantity, lineTotal });
+      items.push({ productId, name: product.name, unitPrice: product.price_toman, unitCost: product.cost_toman, quantity, lineTotal });
     }
 
     let shipping = 0;
@@ -371,8 +371,8 @@ async function handleApi(request, env, url) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'pending_payment', 0, ?, ?, ?)`
       ).bind(id, orderNumber, user.id, customerName, customerPhone, shippingAddress, postalCode, subtotal, shipping, total, trackingHash, now, now),
       ...items.map(item => env.DB.prepare(
-        "INSERT INTO order_items (order_id, product_id, product_name, unit_price_toman, quantity, line_total_toman) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(id, item.productId, item.name, item.unitPrice, item.quantity, item.lineTotal))
+        "INSERT INTO order_items (order_id, product_id, product_name, unit_price_toman, unit_cost_toman, quantity, line_total_toman) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(id, item.productId, item.name, item.unitPrice, item.unitCost, item.quantity, item.lineTotal))
     ];
     await env.DB.batch(statements);
     return json({
