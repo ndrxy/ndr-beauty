@@ -251,6 +251,7 @@ async function handleApi(request, env, url) {
   }
 
   if (method === "GET" && pathname === "/api/storefront/settings") {
+    if (!env.DB) return error(503, "پایگاه داده متصل نیست.");
     const result = await env.DB.prepare("SELECT key, value_json FROM store_settings").all();
     const raw = {};
     for (const row of result.results || []) {
