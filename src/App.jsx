@@ -111,6 +111,8 @@ function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", repeatPassword: "" });
+  const [passwordBusy, setPasswordBusy] = useState(false);
   const [form, setForm] = useState({ name: "", category: categories[0], priceToman: "", stockQuantity: "0", imageUrl: "", description: "", brand: "" });
 
   async function load() {
@@ -163,6 +165,25 @@ function AdminDashboard() {
     } catch (e) { setError(e.message); }
   }
 
+  async function changePassword(event) {
+    event.preventDefault();
+    setError(""); setNotice("");
+    if (passwordForm.newPassword !== passwordForm.repeatPassword) {
+      setError("تکرار رمز جدید با رمز عبور یکسان نیست.");
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      await request("/api/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({ currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword })
+      });
+      setPasswordForm({ currentPassword: "", newPassword: "", repeatPassword: "" });
+      setNotice("رمز عبور تغییر کرد. رمز جدید را در جای امن نگهداری کنید.");
+    } catch (e) { setError(e.message); }
+    finally { setPasswordBusy(false); }
+  }
+
   async function logout() {
     await request("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
     window.location.assign("/ahoraxy");
@@ -187,6 +208,15 @@ function AdminDashboard() {
           <label>آدرس تصویر<input type="url" value={form.imageUrl} onChange={e => change("imageUrl", e.target.value)} placeholder="https://..." /></label>
           <label className="wide-field">توضیحات<textarea rows="3" value={form.description} onChange={e => change("description", e.target.value)} /></label>
           <button className="primary-button" type="submit">ثبت محصول</button>
+        </form>
+      </section>
+      <section className="admin-panel">
+        <h2>امنیت حساب مدیر</h2>
+        <form className="product-form password-change-form" onSubmit={changePassword}>
+          <label>رمز فعلی<input required type="password" autoComplete="current-password" value={passwordForm.currentPassword} onChange={e => setPasswordForm(v => ({ ...v, currentPassword: e.target.value }))} /></label>
+          <label>رمز جدید (حداقل ۱۲ نویسه)<input required type="password" minLength="12" maxLength="128" autoComplete="new-password" value={passwordForm.newPassword} onChange={e => setPasswordForm(v => ({ ...v, newPassword: e.target.value }))} /></label>
+          <label>تکرار رمز جدید<input required type="password" minLength="12" maxLength="128" autoComplete="new-password" value={passwordForm.repeatPassword} onChange={e => setPasswordForm(v => ({ ...v, repeatPassword: e.target.value }))} /></label>
+          <button className="primary-button" disabled={passwordBusy}>{passwordBusy ? "در حال ذخیره..." : "تغییر رمز عبور"}</button>
         </form>
       </section>
       <section className="admin-panel">
