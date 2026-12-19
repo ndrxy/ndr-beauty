@@ -52,11 +52,11 @@ function parseCsv(text) {
     const get = column => column < 0 ? "" : (values[column] || "");
     return {
       name: get(nameIndex),
-      category: get(categoryIndex),
-      brand: get(brandIndex),
+      category: get(categoryIndex).split(",")[0].split(">")[0].trim(),
+      brand: get(brandIndex).split(",")[0].trim(),
       sku: get(skuIndex) || `STAR-${index + 1}`,
       costToman: toNumber(get(costIndex)),
-      imageUrl: get(imageIndex),
+      imageUrl: get(imageIndex).split(",")[0].trim(),
       description: get(descriptionIndex)
     };
   }).filter(row => row.name && row.category);
