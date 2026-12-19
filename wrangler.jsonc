@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "ndr-beauty",
+  "account_id": "311d81d304c49f46af4701db66950696",
   "main": "./worker/index.js",
   "compatibility_date": "2026-12-18",
   "assets": {
