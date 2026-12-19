@@ -256,21 +256,27 @@ async function handleApi(request, env, url) {
     if (!env.DB) return error(503, "پایگاه داده متصل نیست.");
     const result = await env.DB.prepare("SELECT key, value_json FROM store_settings").all();
     const raw = {};
+    const names = {
+      store_name: "storeName", support_phone: "supportPhone", shipping_fee_toman: "shippingFeeToman",
+      bank_name: "bankName", bank_owner: "bankOwner", bank_card: "bankCard",
+      bank_account: "bankAccount", bank_iban: "bankIban", delivery_note: "deliveryNote"
+    };
     for (const row of result.results || []) {
-      try { raw[row.key] = JSON.parse(row.value_json); } catch { raw[row.key] = null; }
+      const key = names[row.key] || row.key;
+      try { raw[key] = JSON.parse(row.value_json); } catch { raw[key] = null; }
     }
     return json({
       ok: true,
       settings: {
-        storeName: raw.store_name || "NDR BEAUTY",
-        supportPhone: raw.support_phone || "",
-        shippingFeeToman: Number(raw.shipping_fee_toman || 0),
-        bankName: raw.bank_name || "",
-        bankOwner: raw.bank_owner || "",
-        bankCard: raw.bank_card || "",
-        bankAccount: raw.bank_account || "",
-        bankIban: raw.bank_iban || "",
-        deliveryNote: raw.delivery_note || ""
+        storeName: raw.storeName || "NDR BEAUTY",
+        supportPhone: raw.supportPhone || "",
+        shippingFeeToman: Number(raw.shippingFeeToman || 0),
+        bankName: raw.bankName || "",
+        bankOwner: raw.bankOwner || "",
+        bankCard: raw.bankCard || "",
+        bankAccount: raw.bankAccount || "",
+        bankIban: raw.bankIban || "",
+        deliveryNote: raw.deliveryNote || ""
       }
     });
   }
