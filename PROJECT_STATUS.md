@@ -28,16 +28,16 @@
 - [x] One-time admin bootstrap endpoint and setup page.
 - [x] D1 schema and initial migration.
 - [x] Staging CI workflow: tests, Vite build and artifact upload.
-- [x] Latest CI run passed Worker/application tests and Vite build (run 50502217129).
+- [x] Latest CI run passed Worker/application tests and Vite build (run 50502342031, commit a1b3cc669825b1e7458191523873bbd8732a6014).
 - [x] Latest Worker backend version was deployed to staging after that successful run.
 
 ## Deployment and security state
 - [x] Latest staging Worker API version deployed directly through Cloudflare after CI validation.
 - [x] Staging D1 database schema is present.
-- [ ] Static storefront assets are not yet deployed to the staging Worker.
+- [ ] Static storefront assets are not yet deployed to the staging Worker; the CI build artifact is ready, but automated deployment is skipped because the GitHub repository secret is absent.
 - [ ] GitHub Actions secret `CLOUDFLARE_API_TOKEN` is missing; the deploy step currently skips rather than failing.
 - [ ] Cloudflare Worker secret `ADMIN_SETUP_KEY` is not configured; first admin setup remains disabled.
-- [ ] No admin account has been created in staging D1 yet; staging D1 currently has zero users and zero products.
+- [ ] No admin account has been created in staging D1 yet; verified staging D1 currently has zero users, zero products, zero orders, and no store settings.
 - [x] Customer payment receipt upload with MIME signature checks and size limits.
 - [x] Private admin-only receipt image endpoint and manual approve/reject review UI.
 - [x] Approved receipts mark orders as paid and reserve stock; fulfillment transitions are validated server-side.
