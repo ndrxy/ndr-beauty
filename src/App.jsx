@@ -311,6 +311,12 @@ function AdminDashboard() {
 
 function Storefront() {
   const [cart, setCart] = useState([]);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+  const [orderConfirmation, setOrderConfirmation] = useState(null);
+  const [storeSettings, setStoreSettings] = useState({});
+  const [checkoutForm, setCheckoutForm] = useState({ customerName: "", customerPhone: "", shippingAddress: "", postalCode: "" });
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("همه محصولات");
   const [products, setProducts] = useState([]);
@@ -318,8 +324,11 @@ function Storefront() {
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    request("/api/products")
-      .then(data => setProducts(data.products || []))
+    Promise.all([request("/api/products"), request("/api/storefront/settings")])
+      .then(([data, store]) => {
+        setProducts(data.products || []);
+        setStoreSettings(store.settings || {});
+      })
       .catch(e => setLoadError(e.message))
       .finally(() => setLoading(false));
   }, []);
@@ -329,7 +338,51 @@ function Storefront() {
     return matchesCategory && product.name.includes(search.trim());
   }), [category, search, products]);
 
-  const addToCart = (product) => setCart(current => [...current, product]);
+  const cartItems = useMemo(() => {
+    const grouped = new Map();
+    for (const product of cart) {
+      const current = grouped.get(product.id);
+      if (current) current.quantity += 1;
+      else grouped.set(product.id, { product, quantity: 1 });
+    }
+    return [...grouped.values()];
+  }, [cart]);
+  const cartSubtotal = cartItems.reduce((sum, item) => sum + Number(item.product.price_toman || 0) * item.quantity, 0);
+  const shippingFee = Number(storeSettings.shippingFeeToman || 0);
+  const cartTotal = cartSubtotal + shippingFee;
+
+  const addToCart = (product) => {
+    if (product.stock_quantity < 1) return;
+    setCart(current => [...current, product]);
+    setOrderConfirmation(null);
+  };
+  const removeFromCart = (id) => setCart(current => {
+    const index = current.findIndex(item => item.id === id);
+    return index < 0 ? current : current.filter((_, i) => i !== index);
+  });
+  async function submitOrder(event) {
+    event.preventDefault();
+    setCheckoutError("");
+    if (!cartItems.length) return;
+    setCheckoutBusy(true);
+    try {
+      const result = await request("/api/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          ...checkoutForm,
+          items: cartItems.map(item => ({ productId: item.product.id, quantity: item.quantity }))
+        })
+      });
+      setOrderConfirmation(result);
+      setCart([]);
+    } catch (e) {
+      if (e.message.includes("وارد حساب")) {
+        window.location.assign("/login");
+        return;
+      }
+      setCheckoutError(e.message);
+    } finally { setCheckoutBusy(false); }
+  }
 
   return <main className="app">
     <div className="announcement">تجربه‌ای خاص از خرید محصولات زیبایی</div>
@@ -341,9 +394,50 @@ function Storefront() {
       <div className="header-actions">
         <label className="header-search"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="جست‌وجوی محصولات..." aria-label="جست‌وجوی محصولات" /></label>
         <a className="account-link" href="/login">حساب کاربری</a>
-        <button className="cart-button" type="button" onClick={() => document.getElementById("products")?.scrollIntoView({ behavior: "smooth" })}><span>سبد خرید</span><span className="cart-count">{cart.length}</span></button>
+        <button className="cart-button" type="button" onClick={() => { setCheckoutError(""); setOrderConfirmation(null); setCheckoutOpen(true); }}><span>سبد خرید</span><span className="cart-count">{cart.length}</span></button>
       </div>
     </header>
+    {checkoutOpen && <div className="checkout-overlay" role="presentation">
+      <section className="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+        <div className="checkout-heading"><div><span className="eyebrow">NDR BEAUTY CHECKOUT</span><h2 id="checkout-title">{orderConfirmation ? "سفارش شما ثبت شد" : "سبد خرید و ثبت سفارش"}</h2></div><button className="checkout-close" type="button" onClick={() => setCheckoutOpen(false)} aria-label="بستن">×</button></div>
+        {orderConfirmation ? <div className="order-confirmation">
+          <p>شماره سفارش: <strong>{orderConfirmation.order?.orderNumber}</strong></p>
+          <p>مبلغ قابل پرداخت: <strong>{money(orderConfirmation.order?.totalToman)}</strong></p>
+          <p>کد پیگیری خصوصی: <strong>{orderConfirmation.trackingToken}</strong></p>
+          <p className="checkout-note">کد پیگیری را نگه دارید. برای نهایی‌شدن سفارش، مبلغ را به حساب زیر واریز کنید و رسید را به پشتیبانی فروشگاه اطلاع دهید.</p>
+          <div className="bank-details">
+            {storeSettings.bankName && <p>بانک: <strong>{storeSettings.bankName}</strong></p>}
+            {storeSettings.bankOwner && <p>صاحب حساب: <strong>{storeSettings.bankOwner}</strong></p>}
+            {storeSettings.bankCard && <p>شماره کارت: <strong>{storeSettings.bankCard}</strong></p>}
+            {storeSettings.bankAccount && <p>شماره حساب: <strong>{storeSettings.bankAccount}</strong></p>}
+            {storeSettings.bankIban && <p>شماره شبا: <strong>{storeSettings.bankIban}</strong></p>}
+            {storeSettings.supportPhone && <p>پشتیبانی: <strong>{storeSettings.supportPhone}</strong></p>}
+            {storeSettings.deliveryNote && <p>{storeSettings.deliveryNote}</p>}
+            {!storeSettings.bankCard && !storeSettings.bankAccount && !storeSettings.bankIban && <p>اطلاعات حساب پرداخت هنوز توسط مدیریت ثبت نشده است.</p>}
+          </div>
+          <button className="primary-button" type="button" onClick={() => setCheckoutOpen(false)}>بازگشت به فروشگاه</button>
+        </div> : <>
+          {cartItems.length === 0 ? <p className="admin-empty">سبد خرید خالی است.</p> : <div className="checkout-items">
+            {cartItems.map(({ product, quantity }) => <div className="checkout-item" key={product.id}>
+              <div><strong>{product.name}</strong><small>{quantity.toLocaleString("fa-IR")} عدد · {money(product.price_toman)}</small></div>
+              <button type="button" className="danger-button" onClick={() => removeFromCart(product.id)}>حذف یک عدد</button>
+            </div>)}
+            <div className="checkout-totals"><span>جمع محصولات</span><strong>{money(cartSubtotal)}</strong></div>
+            <div className="checkout-totals"><span>هزینه ارسال</span><strong>{money(shippingFee)}</strong></div>
+            <div className="checkout-totals checkout-grand-total"><span>مبلغ نهایی</span><strong>{money(cartTotal)}</strong></div>
+          </div>}
+          <form className="checkout-form" onSubmit={submitOrder}>
+            <label>نام گیرنده<input required minLength="2" maxLength="100" value={checkoutForm.customerName} onChange={e => setCheckoutForm(v => ({ ...v, customerName: e.target.value }))} /></label>
+            <label>شماره موبایل گیرنده<input required inputMode="numeric" pattern="09[0-9]{9}" placeholder="09xxxxxxxxx" value={checkoutForm.customerPhone} onChange={e => setCheckoutForm(v => ({ ...v, customerPhone: e.target.value }))} /></label>
+            <label>کد پستی<input inputMode="numeric" pattern="[0-9]{10}" maxLength="10" value={checkoutForm.postalCode} onChange={e => setCheckoutForm(v => ({ ...v, postalCode: e.target.value }))} /></label>
+            <label className="wide-field">نشانی کامل ارسال<textarea required minLength="10" maxLength="500" rows="3" value={checkoutForm.shippingAddress} onChange={e => setCheckoutForm(v => ({ ...v, shippingAddress: e.target.value }))} /></label>
+            {checkoutError && <p className="form-error" role="alert">{checkoutError}</p>}
+            <button className="primary-button" disabled={checkoutBusy || !cartItems.length}>{checkoutBusy ? "در حال ثبت سفارش..." : "ثبت سفارش"}</button>
+            <p className="checkout-hint">برای ثبت سفارش باید وارد حساب کاربری شده باشید.</p>
+          </form>
+        </>}
+      </section>
+    </div>}
     <section className="hero">
       <div className="hero-content"><span className="eyebrow">NDR BEAUTY COLLECTION</span><h1>زیبایی تو،<br />امضای انتخاب توست.</h1><p>دنیایی از محصولات آرایشی و مراقبتی را کشف کن و زیبایی را با انتخابی هوشمندانه تجربه کن.</p><a className="primary-button" href="#products">مشاهده محصولات <span>←</span></a></div>
       <div className="hero-visual"><div className="hero-image"><img src="https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19?w=1000" alt="محصولات زیبایی" /></div><div className="hero-note"><span>BEAUTY</span><strong>زیبایی در جزئیات است.</strong></div></div>
@@ -353,7 +447,7 @@ function Storefront() {
     <section className="products-section" id="products"><div className="section-heading"><div><span className="eyebrow">OUR COLLECTION</span><h2>محصولات منتخب</h2></div><p>انتخاب‌هایی برای درخشش بیشتر.</p></div>
       <div className="product-filters"><button className={category === "همه محصولات" ? "filter active" : "filter"} onClick={() => setCategory("همه محصولات")}>همه محصولات</button>{categories.map(item => <button key={item} className={category === item ? "filter active" : "filter"} onClick={() => setCategory(item)}>{item}</button>)}</div>
       {loadError && <p className="form-error">{loadError}</p>}
-      {loading ? <p className="empty-products">در حال دریافت محصولات...</p> : <div className="product-grid">{filteredProducts.map(product => <article className="product-card" key={product.id}><div className="product-image">{product.image_url && <img src={product.image_url} alt={product.name} loading="lazy" />}{product.is_featured ? <span className="product-tag">منتخب</span> : null}<button className="quick-add" onClick={() => addToCart(product)} type="button">افزودن به سبد خرید +</button></div><div className="product-info"><span className="product-category">{product.category}</span><h3>{product.name}</h3><div className="product-prices"><strong>{money(product.price_toman)}</strong>{product.compare_at_price_toman ? <del>{money(product.compare_at_price_toman)}</del> : null}</div><small>{product.stock_quantity > 0 ? "موجود" : "ناموجود"}</small></div></article>)}</div>}
+      {loading ? <p className="empty-products">در حال دریافت محصولات...</p> : <div className="product-grid">{filteredProducts.map(product => <article className="product-card" key={product.id}><div className="product-image">{product.image_url && <img src={product.image_url} alt={product.name} loading="lazy" />}{product.is_featured ? <span className="product-tag">منتخب</span> : null}<button className="quick-add" onClick={() => addToCart(product)} type="button" disabled={product.stock_quantity < 1}>{product.stock_quantity > 0 ? "افزودن به سبد خرید +" : "ناموجود"}</button></div><div className="product-info"><span className="product-category">{product.category}</span><h3>{product.name}</h3><div className="product-prices"><strong>{money(product.price_toman)}</strong>{product.compare_at_price_toman ? <del>{money(product.compare_at_price_toman)}</del> : null}</div><small>{product.stock_quantity > 0 ? "موجود" : "ناموجود"}</small></div></article>)}</div>}
       {!loading && filteredProducts.length === 0 && <p className="empty-products">هنوز محصولی در این دسته ثبت نشده است.</p>}
     </section>
     <section className="promo"><div><span className="eyebrow">A LITTLE MORE BEAUTY</span><h2>زیبایی، یک حس خوب روزانه است.</h2><p>مجموعه محصولات NDR BEAUTY را کشف کن.</p><a href="#products" className="primary-button">خرید و مشاهده محصولات</a></div></section>
