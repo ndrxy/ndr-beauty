@@ -732,12 +732,27 @@ async function handleApi(request, env, url) {
 
   if (orderMatch && method === "PATCH") {
     const body = await readJson(request);
-    const allowedStatuses = new Set(["payment_review", "paid", "processing", "shipped", "delivered", "cancelled", "refunded"]);
+    const allowedStatuses = new Set(["processing", "shipped", "delivered", "cancelled", "refunded"]);
     const status = String(body?.status || "");
-    if (!allowedStatuses.has(status)) return error(400, "وضعیت سفارش معتبر نیست.");
+    if (!allowedStatuses.has(status)) return error(400, "وضعیت سفارش معتبر نیست. تأیید پرداخت فقط از بخش بررسی رسید انجام می‌شود.");
     const orderId = decodeURIComponent(orderMatch[1]);
     const order = await env.DB.prepare("SELECT id, status, stock_deducted FROM orders WHERE id = ?").bind(orderId).first();
     if (!order) return error(404, "سفارش پیدا نشد.");
+    if (status === "processing" && order.status !== "paid") {
+      return error(409, "ابتدا باید رسید پرداخت تأیید شود.");
+    }
+    if (status === "shipped" && order.status !== "processing") {
+      return error(409, "فقط سفارش در حال آماده‌سازی قابل ارسال است.");
+    }
+    if (status === "delivered" && order.status !== "shipped") {
+      return error(409, "فقط سفارش ارسال‌شده قابل ثبت به‌عنوان تحویل‌شده است.");
+    }
+    if (status === "refunded" && !["paid", "processing", "shipped", "delivered"].includes(order.status)) {
+      return error(409, "فقط سفارش پرداخت‌شده قابل ثبت به‌عنوان مرجوعی است.");
+    }
+    if (status === "cancelled" && !["pending_payment", "payment_review", "paid", "processing"].includes(order.status)) {
+      return error(409, "این سفارش در وضعیت فعلی قابل لغو نیست.");
+    }
     if (["processing", "shipped", "delivered"].includes(status) && !order.stock_deducted && order.status !== "paid") {
       return error(409, "قبل از آماده‌سازی یا ارسال، پرداخت سفارش باید تأیید شود.");
     }
