@@ -651,8 +651,8 @@ function AdminDashboard() {
       </section>
       <section className="admin-panel">
         <h2>همگام‌سازی مستقیم کاتالوگ استار آرایشی</h2>
-        <p className="admin-footnote">محصولات عمومی تأمین‌کننده به‌صورت صفحه‌ای دریافت می‌شوند. فقط نام، دسته‌بندی، شناسه و لینک منبع ثبت می‌شود؛ قیمت فروش، موجودی، تصویر و توضیحات کپی نمی‌شوند. محصولات جدید مخفی می‌مانند تا اطلاعات فروش و حقوق استفاده از تصاویر بررسی شود.</p>
-        <button className="primary-button" type="button" disabled={supplierSyncBusy} onClick={syncSupplierCatalogue}>{supplierSyncBusy ? "در حال همگام‌سازی..." : "دریافت همه محصولات استار آرایشی"}</button>
+        <p className="admin-footnote">این دکمه فقط محصولات جدید را با نام، دسته‌بندی، شناسه و لینک منبع وارد می‌کند؛ قیمت فروش، موجودی، تصویر و توضیحات را کپی نمی‌کند. موجودی و حداقل خرید محصولات ثبت‌شده در همگام‌سازی جداگانه از صفحه جزئیات تأمین‌کننده به‌روزرسانی می‌شود؛ اگر سایت منبع دسترسی را محدود کند، اطلاعات قبلی حفظ می‌شود. محصولات جدید مخفی می‌مانند تا قیمت‌گذاری و حقوق استفاده از تصاویر بررسی شود.</p>
+        <button className="primary-button" type="button" disabled={supplierSyncBusy} onClick={syncSupplierCatalogue}>{supplierSyncBusy ? "در حال همگام‌سازی..." : "دریافت محصولات جدید از استار آرایشی"}</button>
         {supplierSyncProgress && <p className="admin-muted" role="status">{supplierSyncProgress}</p>}
       </section>
       <section className="admin-panel">
