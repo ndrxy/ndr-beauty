@@ -868,3 +868,6 @@ footer .footer-links { flex-direction: row; flex-wrap: wrap; gap: 20px; }
   .receipt-admin-card { grid-template-columns: 1fr; }
   .receipt-image-link { max-width: 100%; }
 }
+
+.customer-receipt-upload { display: inline-grid; gap: 5px; color: #9a7941; font-size: 10px; cursor: pointer; }
+.customer-receipt-upload input { width: 170px; max-width: 100%; font-size: 10px; color: #85745a; }
