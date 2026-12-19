@@ -678,12 +678,21 @@ async function handleApi(request, env, url) {
     const stock = Number(body.stockQuantity ?? 0);
     const compare = body.compareAtPriceToman == null ? null : Number(body.compareAtPriceToman);
     const cost = body.costToman == null ? null : Number(body.costToman);
-    if (name.length < 2 || name.length > 180 || !category ||
-        !Number.isSafeInteger(price) || price < 0 ||
-        !Number.isSafeInteger(stock) || stock < 0 ||
-        (compare !== null && (!Number.isSafeInteger(compare) || compare < 0)) ||
-        (cost !== null && (!Number.isSafeInteger(cost) || cost < 0))) {
-      return error(400, "اطلاعات محصول معتبر نیست.");
+    const description = String(body.description || "");
+    const brand = String(body.brand || "");
+    const sku = String(body.sku || "");
+    const imageUrl = String(body.imageUrl || "").trim();
+    let safeImageUrl = !imageUrl;
+    if (imageUrl) {
+      try { safeImageUrl = new URL(imageUrl).protocol === "https:"; } catch { safeImageUrl = false; }
+    }
+    if (name.length < 2 || name.length > 180 || category.length < 2 || category.length > 80 ||
+        description.length > 5000 || brand.length > 80 || sku.length > 80 ||
+        !safeImageUrl || !Number.isSafeInteger(price) || price < 1 || price > 100000000000 ||
+        !Number.isSafeInteger(stock) || stock < 0 || stock > 1000000 ||
+        (compare !== null && (!Number.isSafeInteger(compare) || compare < 0 || compare > 100000000000)) ||
+        (cost !== null && (!Number.isSafeInteger(cost) || cost < 0 || cost > 100000000000))) {
+      return error(400, "اطلاعات محصول معتبر نیست. تصویر باید نشانی HTTPS داشته باشد.");
     }
     const id = crypto.randomUUID();
     const slugPart = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80);
@@ -694,8 +703,8 @@ async function handleApi(request, env, url) {
        (id, name, slug, description, category, brand, sku, price_toman, compare_at_price_toman, cost_toman, stock_quantity, image_url, is_active, is_featured, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
-      id, name, slug, String(body.description || ""), category, String(body.brand || ""),
-      String(body.sku || ""), price, compare, cost, stock, String(body.imageUrl || ""),
+      id, name, slug, description, category, brand,
+      sku, price, compare, cost, stock, imageUrl,
       body.isActive === false ? 0 : 1, body.isFeatured ? 1 : 0, now, now
     ).run();
     return json({ ok: true, id }, 201);
@@ -716,10 +725,19 @@ async function handleApi(request, env, url) {
     const nullableNumeric = new Set(["compareAtPriceToman", "costToman"]);
     const booleanKeys = new Set(["isActive", "isFeatured"]);
     for (const [key, value] of entries) {
-      if (numericKeys.has(key) && !(nullableNumeric.has(key) && value === null) && (!Number.isSafeInteger(value) || value < 0)) return error(400, "مقدار عددی محصول معتبر نیست.");
+      if (numericKeys.has(key) && !(nullableNumeric.has(key) && value === null) && (!Number.isSafeInteger(value) || value < 0 || value > 100000000000)) return error(400, "مقدار عددی محصول معتبر نیست.");
+      if (key === "priceToman" && value < 1) return error(400, "قیمت فروش باید بیشتر از صفر باشد.");
+      if (key === "stockQuantity" && value > 1000000) return error(400, "موجودی واردشده بیش از حد مجاز است.");
       if (booleanKeys.has(key) && typeof value !== "boolean") return error(400, "مقدار وضعیت محصول معتبر نیست.");
-      if (["name", "category"].includes(key) && (typeof value !== "string" || !value.trim())) return error(400, "نام و دسته‌بندی معتبر نیست.");
-      if (["description", "brand", "sku", "imageUrl"].includes(key) && typeof value !== "string") return error(400, "مقدار متنی محصول معتبر نیست.");
+      if (key === "name" && (typeof value !== "string" || value.trim().length < 2 || value.length > 180)) return error(400, "نام محصول معتبر نیست.");
+      if (key === "category" && (typeof value !== "string" || value.trim().length < 2 || value.length > 80)) return error(400, "دسته‌بندی محصول معتبر نیست.");
+      if (key === "description" && (typeof value !== "string" || value.length > 5000)) return error(400, "توضیحات محصول بیش از حد طولانی است.");
+      if (key === "brand" && (typeof value !== "string" || value.length > 80)) return error(400, "نام برند معتبر نیست.");
+      if (key === "sku" && (typeof value !== "string" || value.length > 80)) return error(400, "شناسه محصول معتبر نیست.");
+      if (key === "imageUrl") {
+        if (typeof value !== "string" || value.length > 2048) return error(400, "نشانی تصویر معتبر نیست.");
+        if (value.trim()) { try { if (new URL(value).protocol !== "https:") return error(400, "نشانی تصویر باید HTTPS باشد."); } catch { return error(400, "نشانی تصویر معتبر نیست."); } }
+      }
     }
     const sets = entries.map(([key]) => `${allowed[key]} = ?`);
     const values = entries.map(([key, value]) => booleanKeys.has(key) ? (value ? 1 : 0) : value);
