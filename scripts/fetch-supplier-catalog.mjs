@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { parseSupplierProductDetails } from "./supplier-inventory-parser.mjs";
 
 const base = "https://stararayeshi.com";
 const endpoint = new URL("/wp-json/wc/store/v1/products", base);
@@ -118,6 +119,50 @@ const safeProducts = [...unique.values()].map(product => {
   };
 }).filter(product => product.name.length >= 2 && product.permalink);
 
+async function mapLimit(items, limit, mapper) {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      await mapper(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+}
+
+let detailSuccess = 0, detailFailed = 0;
+await mapLimit(safeProducts, 6, async (product, index) => {
+  try {
+    const pageResponse = await get(product.permalink);
+    const html = await pageResponse.text();
+    const details = parseSupplierProductDetails(html, product.inStock);
+    product.minOrderQuantity = details.minOrderQuantity;
+    product.stockQuantity = details.stockQuantity;
+    product.inventoryStatus = details.minOrderQuantity !== null || details.stockQuantity !== null ? "parsed" : "not-exposed";
+    detailSuccess++;
+  } catch (detailError) {
+    product.minOrderQuantity = null;
+    product.stockQuantity = null;
+    product.inventoryStatus = "fetch-failed";
+    detailFailed++;
+    console.warn("Supplier detail fetch failed:", product.sourceId, String(detailError).slice(0, 180));
+  }
+  if ((index + 1) % 50 === 0 || index + 1 === safeProducts.length) {
+    console.log(`Read product details: ${index + 1}/${safeProducts.length}; success ${detailSuccess}; failed ${detailFailed}.`);
+  }
+});
+
+const inventoryMinCount = safeProducts.filter(product => Number.isInteger(product.minOrderQuantity)).length;
+const inventoryStockCount = safeProducts.filter(product => Number.isInteger(product.stockQuantity)).length;
+console.log("Supplier inventory extraction:", JSON.stringify({
+  products: safeProducts.length,
+  detailSuccess,
+  detailFailed,
+  minOrderQuantityFound: inventoryMinCount,
+  stockQuantityFound: inventoryStockCount
+}));
+
 if (!safeProducts.length) throw new Error("No usable supplier products were returned.");
 const priced = safeProducts.filter(product => product.supplierPriceRaw !== null);
 const output = {
@@ -127,6 +172,9 @@ const output = {
   productCount: safeProducts.length,
   pricedCount: priced.length,
   missingPriceCount: safeProducts.length - priced.length,
+  inventoryMinCount,
+  inventoryStockCount,
+  detailFailed,
   products: safeProducts
 };
 await mkdir("catalog", { recursive: true });
@@ -141,19 +189,54 @@ console.log("Supplier currency sample:", JSON.stringify(priced[0] && {
 }));
 
 
-const diagnosticSamples = [...safeProducts.filter(product => product.permalink === "https://stararayeshi.com/product/pink-in-sweet-night-blossom-body-mist/"), ...safeProducts.slice(0, 2)];
-for (const sample of diagnosticSamples) {
-  try {
-    const pageResponse = await get(sample.permalink);
-    const html = await pageResponse.text();
-    const patterns = [
-      /<input[^>]*(?:name=["']quantity["']|class=["'][^"']*qty[^"']*["'])[^>]*>/gi,
-      /<[^>]+(?:stock|quantity|inventory)[^>]*>[^<]{0,180}/gi,
-      /<[^>]+>[^<]*(?:حداقل\s*(?:تعداد\s*)?خرید|مانده\s*در\s*انبار|تعداد\s*(?:مانده|موجود)|موجودی\s*انبار)[^<]{0,180}/gi
-    ];
-    const matches = patterns.map(pattern => [...html.matchAll(pattern)].slice(0, 8).map(match => match[0].replace(/\\s+/g, " ").slice(0, 500)));
-    console.log("Supplier product-page diagnostic:", JSON.stringify({ id: sample.sourceId, name: sample.name, status: pageResponse.status, htmlLength: html.length, matches }));
-  } catch (diagnosticError) {
-    console.warn("Supplier product-page diagnostic failed:", sample.sourceId, String(diagnosticError).slice(0, 200));
+async function syncInventoryToStaging(products) {
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  if (!token) throw new Error("CLOUDFLARE_API_TOKEN is required; staging inventory sync was not attempted.");
+  const updates = products.filter(product =>
+    Number.isInteger(product.stockQuantity) || Number.isInteger(product.minOrderQuantity)
+  );
+  const endpoint = "https://api.cloudflare.com/client/v4/accounts/311d81d304c49f46af4701db66950696/d1/database/8537fd8f-f74b-4890-9a20-54b94fea0af7/query";
+  let matchedChanges = 0;
+  for (let offset = 0; offset < updates.length; offset += 100) {
+    const batch = updates.slice(offset, offset + 100).map(product => {
+      const assignments = [];
+      const params = [];
+      if (Number.isInteger(product.stockQuantity)) {
+        assignments.push("stock_quantity = ?");
+        params.push(String(product.stockQuantity));
+      }
+      if (Number.isInteger(product.minOrderQuantity)) {
+        assignments.push("min_order_quantity = ?");
+        params.push(String(product.minOrderQuantity));
+      }
+      assignments.push("updated_at = ?");
+      params.push(String(Math.floor(Date.now() / 1000)));
+      params.push(product.permalink);
+      return {
+        sql: `UPDATE products SET ${assignments.join(", ")} WHERE supplier_url = ?`,
+        params
+      };
+    });
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ batch })
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload?.success) {
+      throw new Error(`Staging D1 inventory batch failed (HTTP ${response.status}): ${JSON.stringify(payload?.errors || payload).slice(0, 600)}`);
+    }
+    matchedChanges += (payload.result || []).reduce((sum, item) => sum + Number(item.meta?.changes || 0), 0);
+    console.log(`Applied staging inventory batch ${Math.floor(offset / 100) + 1}: ${batch.length} exact source URLs.`);
   }
+  console.log("Staging D1 inventory sync:", JSON.stringify({
+    parsedProducts: updates.length,
+    matchedRowsChanged: matchedChanges,
+    unmatchedOrUnchanged: updates.length - matchedChanges
+  }));
 }
+
+await syncInventoryToStaging(safeProducts);
