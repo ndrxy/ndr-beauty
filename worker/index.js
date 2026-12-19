@@ -479,6 +479,7 @@ async function handleApi(request, env, url) {
     pathname === "/api/admin/customers" ||
     pathname === "/api/admin/settings" ||
     pathname === "/api/admin/receipts" ||
+    pathname === "/api/admin/pricing-bulk" ||
     Boolean(pathname.match(new RegExp("^/api/admin/receipts/([^/]+)/image$"))) ||
     Boolean(pathname.match(new RegExp("^/api/admin/receipts/([^/]+)$"))) ||
     Boolean(productMatch) ||
@@ -631,6 +632,78 @@ async function handleApi(request, env, url) {
       "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'store_settings_updated', 'store', 'settings', ?, ?)"
     ).bind(adminUser.id, JSON.stringify({ keys: entries.map(([key]) => key) }), now).run();
     return json({ ok: true });
+  }
+
+  if (pathname === "/api/admin/pricing-bulk" && method === "POST") {
+    const body = await readJson(request);
+    const action = String(body?.action || "preview");
+    if (!body || typeof body !== "object" || Array.isArray(body)) return error(400, "درخواست قیمت‌گذاری معتبر نیست.");
+    if (action === "undo") {
+      const last = await env.DB.prepare(
+        "SELECT id, details_json FROM admin_audit_logs WHERE action = 'bulk_price_update' AND entity_type = 'products' ORDER BY id DESC LIMIT 1"
+      ).first();
+      if (!last) return error(404, "عملیات گروهی برای بازگردانی پیدا نشد.");
+      let details;
+      try { details = JSON.parse(last.details_json || "{}"); } catch { return error(500, "اطلاعات بازگردانی قابل خواندن نیست."); }
+      if (details.undone) return error(409, "آخرین عملیات گروهی قبلاً بازگردانی شده است.");
+      const rows = Array.isArray(details.rows) ? details.rows : [];
+      if (!rows.length || rows.length > 1000) return error(409, "اطلاعات عملیات قبلی معتبر نیست.");
+      const now = Math.floor(Date.now() / 1000);
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE products SET price_toman = CAST(json_extract(j.value, '$.oldPrice') AS INTEGER), updated_at = ? FROM json_each(?) AS j WHERE products.id = json_extract(j.value, '$.id') AND products.price_toman = CAST(json_extract(j.value, '$.newPrice') AS INTEGER)"
+        ).bind(now, JSON.stringify(rows)),
+        env.DB.prepare(
+          "UPDATE admin_audit_logs SET details_json = json_set(details_json, '$.undone', json('true')) WHERE id = ? AND action = 'bulk_price_update'"
+        ).bind(last.id)
+      ]);
+      await env.DB.prepare(
+        "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'bulk_price_undo', 'products', ?, ?, ?)"
+      ).bind(adminUser.id, String(last.id), JSON.stringify({ restored: rows.length }), now).run();
+      return json({ ok: true, restored: rows.length });
+    }
+    const mode = String(body.mode || "");
+    const direction = String(body.direction || "");
+    const amount = Number(body.amount);
+    const category = String(body.category || "").trim();
+    const productIds = Array.isArray(body.productIds) ? [...new Set(body.productIds.map(String))] : [];
+    if (!["fixed", "percent"].includes(mode) || !["increase", "decrease"].includes(direction) ||
+        !Number.isSafeInteger(amount) || amount < 1 || amount > (mode === "percent" ? 100 : 100000000000) ||
+        category.length > 80 || productIds.length > 900 || productIds.some(id => !id || id.length > 80)) {
+      return error(400, "پارامترهای افزایش یا کاهش قیمت معتبر نیست.");
+    }
+    const clauses = ["price_toman > 0"];
+    const params = [];
+    if (category) { clauses.push("category = ?"); params.push(category); }
+    if (productIds.length) { clauses.push("id IN (" + productIds.map(() => "?").join(",") + ")"); params.push(...productIds); }
+    const where = clauses.join(" AND ");
+    const rowsResult = await env.DB.prepare(
+      "SELECT id, name, category, price_toman FROM products WHERE " + where + " ORDER BY name LIMIT 901"
+    ).bind(...params).all();
+    const rows = rowsResult.results || [];
+    if (rows.length > 900) return error(413, "برای ایمنی، هر عملیات گروهی حداکثر روی ۹۰۰ محصول انجام می‌شود.");
+    const calculate = price => {
+      const delta = mode === "fixed" ? amount : Math.round(price * amount / 100);
+      return Math.max(0, direction === "increase" ? price + delta : price - delta);
+    };
+    const preview = rows.map(row => ({ id: row.id, name: row.name, category: row.category, oldPrice: row.price_toman, newPrice: calculate(row.price_toman) }));
+    if (action === "preview") return json({ ok: true, count: preview.length, rows: preview, totalOldToman: preview.reduce((n,r)=>n+r.oldPrice,0), totalNewToman: preview.reduce((n,r)=>n+r.newPrice,0) });
+    if (action !== "apply" || body.confirm !== true) return error(400, "برای ثبت تغییرات، تأیید صریح لازم است.");
+    if (!preview.length) return error(400, "محصولی با این شرایط برای تغییر قیمت پیدا نشد.");
+    if (!Array.isArray(body.expected) || body.expected.length !== preview.length) return error(409, "فهرست محصولات از زمان پیش‌نمایش تغییر کرده است؛ دوباره پیش‌نمایش بگیرید.");
+    const expected = new Map(body.expected.map(row => [String(row.id), Number(row.oldPrice)]));
+    if (preview.some(row => expected.get(row.id) !== row.oldPrice)) return error(409, "قیمت بعضی محصولات از زمان پیش‌نمایش تغییر کرده است؛ دوباره پیش‌نمایش بگیرید.");
+    const operationId = crypto.randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'bulk_price_update', 'products', ?, ?, ?)"
+      ).bind(adminUser.id, operationId, JSON.stringify({ mode, direction, amount, rows: preview, undone: false }), now),
+      env.DB.prepare(
+        "UPDATE products SET price_toman = CAST(json_extract(j.value, '$.newPrice') AS INTEGER), updated_at = ? FROM json_each(?) AS j WHERE products.id = json_extract(j.value, '$.id') AND products.price_toman = CAST(json_extract(j.value, '$.oldPrice') AS INTEGER)"
+      ).bind(now, JSON.stringify(preview))
+    ]);
+    return json({ ok: true, operationId, updated: preview.length });
   }
 
   if (method === "GET" && pathname === "/api/admin/dashboard") {
