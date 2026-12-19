@@ -765,7 +765,8 @@ function Storefront() {
         <button className="cart-button" type="button" onClick={() => { setCheckoutError(""); setOrderConfirmation(null); setCheckoutOpen(true); }}><span>سبد خرید</span><span className="cart-count">{cart.length}</span></button>
       </div>
     </header>
-    {checkoutOpen && <div className="checkout-overlay" role="presentation">
+    <button className="floating-cart" type="button" aria-label="باز کردن سبد خرید" onClick={() => { setCheckoutError(""); setOrderConfirmation(null); setCheckoutOpen(true); }}><span className="floating-cart-icon" aria-hidden="true">♧</span>{cart.length > 0 && <span className="floating-cart-count">{cart.length.toLocaleString("fa-IR")}</span>}</button>
+    {checkoutOpen && <div className="checkout-overlay" role="presentation" onClick={event => { if (event.target === event.currentTarget) setCheckoutOpen(false); }}>
       <section className="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
         <div className="checkout-heading"><div><span className="eyebrow">NDR BEAUTY CHECKOUT</span><h2 id="checkout-title">{orderConfirmation ? "سفارش شما ثبت شد" : "سبد خرید و ثبت سفارش"}</h2></div><button className="checkout-close" type="button" onClick={() => setCheckoutOpen(false)} aria-label="بستن">×</button></div>
         {orderConfirmation ? <div className="order-confirmation">
