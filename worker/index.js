@@ -848,7 +848,7 @@ async function handleApi(request, env, url) {
         return error(409, "موجودی یکی از محصولات کافی نیست؛ سفارش به مرحله آماده‌سازی نرفت.");
       }
       const updated = await env.DB.prepare(
-        "UPDATE orders SET status = ?, stock_deducted = 1, updated_at = ? WHERE id = ? AND stock_deducted = 0"
+        "UPDATE orders SET status = ?, stock_deducted = 1, updated_at = ? WHERE id = ? AND stock_deducted = 0 AND status = 'paid'"
       ).bind(status, now, orderId).run();
       if (!updated.meta.changes) {
         if (items.length) await env.DB.batch(items.map(item => env.DB.prepare(
@@ -859,8 +859,8 @@ async function handleApi(request, env, url) {
     } else if (status === "cancelled" && order.stock_deducted) {
       const statements = [
         env.DB.prepare(
-          "UPDATE orders SET status = ?, stock_deducted = 0, updated_at = ? WHERE id = ? AND stock_deducted = 1"
-        ).bind(status, now, orderId),
+          "UPDATE orders SET status = ?, stock_deducted = 0, updated_at = ? WHERE id = ? AND stock_deducted = 1 AND status = ?"
+        ).bind(status, now, orderId, order.status),
         ...items.map(item => env.DB.prepare(
           "UPDATE products SET stock_quantity = stock_quantity + ?, updated_at = ? WHERE id = ?"
         ).bind(item.quantity, now, item.product_id))
@@ -873,8 +873,9 @@ async function handleApi(request, env, url) {
         return error(409, "سفارش هم‌زمان تغییر کرده است؛ دوباره تلاش کنید.");
       }
     } else {
-      await env.DB.prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?")
-        .bind(status, now, orderId).run();
+      const updated = await env.DB.prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?")
+        .bind(status, now, orderId, order.status).run();
+      if (!updated.meta.changes) return error(409, "وضعیت سفارش هم‌زمان تغییر کرده است؛ فهرست را تازه‌سازی کنید.");
     }
 
     if (status === "cancelled") {
