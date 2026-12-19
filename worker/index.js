@@ -3,7 +3,10 @@ import { Hono } from "hono";
 const app = new Hono();
 const SESSION_COOKIE = "__Host-ndr_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;
-const PBKDF2_ITERATIONS = 310000;
+const PBKDF2_ITERATIONS = 100000;
+const LOGIN_WINDOW_SECONDS = 15 * 60;
+const LOGIN_MAX_ATTEMPTS = 8;
+const LOGIN_BLOCK_SECONDS = 15 * 60;
 
 function jsonError(c, status, error) {
   return c.json({ ok: false, error }, status);
@@ -46,7 +49,7 @@ async function verifyPassword(password, stored) {
     const [scheme, iterationsText, saltText, expectedText] = stored.split("$");
     if (scheme !== "pbkdf2") return false;
     const iterations = Number(iterationsText);
-    if (!Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000) return false;
+    if (!Number.isInteger(iterations) || iterations < 50000 || iterations > 1000000) return false;
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
     const bits = await crypto.subtle.deriveBits(
       { name: "PBKDF2", salt: base64ToBytes(saltText), iterations, hash: "SHA-256" },
@@ -93,12 +96,11 @@ async function getCurrentUser(c) {
   if (!token || !c.env.DB) return null;
   const tokenHash = await sha256(token);
   const now = Math.floor(Date.now() / 1000);
-  const row = await c.env.DB.prepare(
+  return await c.env.DB.prepare(
     `SELECT u.id, u.username, u.full_name, u.phone, u.role
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND u.is_active = 1`
   ).bind(tokenHash, now).first();
-  return row || null;
 }
 
 async function requireUser(c, next) {
@@ -115,34 +117,61 @@ async function requireAdmin(c, next) {
   await next();
 }
 
-app.get("/api/health", (c) => {
-  return c.json({
-    ok: true,
-    app: "NDR BEAUTY",
-    environment: c.env.APP_ENV,
-    timestamp: new Date().toISOString()
-  });
-});
+async function loginAttemptKey(identifier, ip) {
+  return sha256(`${identifier.toLowerCase()}|${ip || "unknown"}`);
+}
+
+async function isLoginBlocked(db, key, now) {
+  const row = await db.prepare(
+    "SELECT attempts, window_started_at, blocked_until FROM login_attempts WHERE attempt_key = ?"
+  ).bind(key).first();
+  if (!row) return false;
+  if (row.blocked_until > now) return true;
+  if (now - row.window_started_at > LOGIN_WINDOW_SECONDS) {
+    await db.prepare("DELETE FROM login_attempts WHERE attempt_key = ?").bind(key).run();
+    return false;
+  }
+  return row.attempts >= LOGIN_MAX_ATTEMPTS;
+}
+
+async function recordLoginFailure(db, key, now) {
+  const row = await db.prepare(
+    "SELECT attempts, window_started_at FROM login_attempts WHERE attempt_key = ?"
+  ).bind(key).first();
+  if (!row || now - row.window_started_at > LOGIN_WINDOW_SECONDS) {
+    await db.prepare(
+      "INSERT OR REPLACE INTO login_attempts (attempt_key, attempts, window_started_at, blocked_until) VALUES (?, 1, ?, 0)"
+    ).bind(key, now).run();
+    return;
+  }
+  const attempts = row.attempts + 1;
+  await db.prepare(
+    "UPDATE login_attempts SET attempts = ?, blocked_until = ? WHERE attempt_key = ?"
+  ).bind(attempts, attempts >= LOGIN_MAX_ATTEMPTS ? now + LOGIN_BLOCK_SECONDS : 0, key).run();
+}
+
+app.get("/api/health", (c) => c.json({
+  ok: true,
+  app: "NDR BEAUTY",
+  environment: c.env.APP_ENV,
+  timestamp: new Date().toISOString()
+}));
 
 app.post("/api/admin/bootstrap", async (c) => {
   const setupKey = c.env.ADMIN_SETUP_KEY;
   const password = c.env.ADMIN_BOOTSTRAP_PASSWORD;
   if (!setupKey || !password) return jsonError(c, 404, "راه‌اندازی اولیه در دسترس نیست.");
   if (c.req.header("X-Admin-Setup-Key") !== setupKey) return jsonError(c, 403, "دسترسی غیرمجاز.");
-
-  const db = c.env.DB;
-  if (!db) return jsonError(c, 503, "پایگاه داده متصل نیست.");
-  const existing = await db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first();
+  if (!c.env.DB) return jsonError(c, 503, "پایگاه داده متصل نیست.");
+  const existing = await c.env.DB.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first();
   if (existing) return jsonError(c, 409, "مدیر قبلاً ساخته شده است.");
-
   const username = c.env.ADMIN_USERNAME || "AhoraXY0";
-  const passwordHash = await hashPassword(password);
   const now = Math.floor(Date.now() / 1000);
-  const result = await db.prepare(
+  const passwordHash = await hashPassword(password);
+  const result = await c.env.DB.prepare(
     "INSERT INTO users (username, full_name, password_hash, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 'admin', 1, ?, ?)"
   ).bind(username, "مدیر فروشگاه", passwordHash, now, now).run();
-
-  const token = await createSession(db, result.meta.last_row_id);
+  const token = await createSession(c.env.DB, result.meta.last_row_id);
   setSessionCookie(c, token);
   return c.json({ ok: true, user: { username, role: "admin" } }, 201);
 });
@@ -178,21 +207,26 @@ app.post("/api/auth/login", async (c) => {
   if (!identifier || !password || identifier.length > 128 || password.length > 128) {
     return jsonError(c, 400, "نام کاربری یا رمز عبور نامعتبر است.");
   }
+  const now = Math.floor(Date.now() / 1000);
+  const key = await loginAttemptKey(identifier, c.req.header("CF-Connecting-IP"));
+  if (await isLoginBlocked(c.env.DB, key, now)) {
+    c.header("Retry-After", String(LOGIN_BLOCK_SECONDS));
+    return jsonError(c, 429, "تلاش‌های ورود بیش از حد مجاز است. بعداً دوباره تلاش کنید.");
+  }
   const user = await c.env.DB.prepare(
     "SELECT id, username, full_name, phone, password_hash, role FROM users WHERE (username = ? OR phone = ?) AND is_active = 1 LIMIT 1"
   ).bind(identifier, identifier).first();
   if (!user || !(await verifyPassword(password, user.password_hash))) {
+    await recordLoginFailure(c.env.DB, key, now);
     return jsonError(c, 401, "نام کاربری یا رمز عبور اشتباه است.");
   }
+  await c.env.DB.prepare("DELETE FROM login_attempts WHERE attempt_key = ?").bind(key).run();
   const token = await createSession(c.env.DB, user.id);
   setSessionCookie(c, token);
   return c.json({ ok: true, user: { username: user.username, fullName: user.full_name, phone: user.phone, role: user.role } });
 });
 
-app.get("/api/auth/me", requireUser, (c) => {
-  const user = c.get("user");
-  return c.json({ ok: true, user });
-});
+app.get("/api/auth/me", requireUser, (c) => c.json({ ok: true, user: c.get("user") }));
 
 app.post("/api/auth/logout", async (c) => {
   const token = getCookie(c, SESSION_COOKIE);
@@ -217,9 +251,7 @@ app.get("/api/products", async (c) => {
 });
 
 app.get("/api/admin/products", requireAdmin, async (c) => {
-  const result = await c.env.DB.prepare(
-    "SELECT * FROM products ORDER BY created_at DESC LIMIT 500"
-  ).all();
+  const result = await c.env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC LIMIT 500").all();
   return c.json({ ok: true, products: result.results || [] });
 });
 
@@ -234,7 +266,8 @@ app.post("/api/admin/products", requireAdmin, async (c) => {
     return jsonError(c, 400, "اطلاعات محصول معتبر نیست.");
   }
   const id = crypto.randomUUID();
-  const slug = `${id.slice(0, 8)}-${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80)}`;
+  const slugPart = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80);
+  const slug = `${id.slice(0, 8)}-${slugPart || "product"}`;
   const now = Math.floor(Date.now() / 1000);
   await c.env.DB.prepare(
     `INSERT INTO products
@@ -242,7 +275,8 @@ app.post("/api/admin/products", requireAdmin, async (c) => {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id, name, slug, String(body.description || ""), category, String(body.brand || ""),
-    String(body.sku || ""), price, body.compareAtPriceToman == null ? null : Number(body.compareAtPriceToman),
+    String(body.sku || ""), price,
+    body.compareAtPriceToman == null ? null : Number(body.compareAtPriceToman),
     body.costToman == null ? null : Number(body.costToman), stock, String(body.imageUrl || ""),
     body.isActive === false ? 0 : 1, body.isFeatured ? 1 : 0, now, now
   ).run();
@@ -260,16 +294,21 @@ app.patch("/api/admin/products/:id", requireAdmin, async (c) => {
   };
   const entries = Object.entries(body).filter(([key]) => allowed[key]);
   if (!entries.length) return jsonError(c, 400, "هیچ فیلد قابل ویرایشی ارسال نشده است.");
+  const numericKeys = new Set(["priceToman", "compareAtPriceToman", "costToman", "stockQuantity"]);
+  const booleanKeys = new Set(["isActive", "isFeatured"]);
+  for (const [key, value] of entries) {
+    if (numericKeys.has(key) && value !== null && (!Number.isSafeInteger(value) || value < 0)) {
+      return jsonError(c, 400, "مقدار عددی محصول معتبر نیست.");
+    }
+    if (booleanKeys.has(key) && typeof value !== "boolean") {
+      return jsonError(c, 400, "مقدار وضعیت محصول معتبر نیست.");
+    }
+  }
   const sets = entries.map(([key]) => `${allowed[key]} = ?`);
-  const values = entries.map(([key, value]) => {
-    if (key === "isActive" || key === "isFeatured") return value ? 1 : 0;
-    return value;
-  });
+  const values = entries.map(([key, value]) => booleanKeys.has(key) ? (value ? 1 : 0) : value);
   sets.push("updated_at = ?");
   values.push(Math.floor(Date.now() / 1000), c.req.param("id"));
-  const result = await c.env.DB.prepare(
-    `UPDATE products SET ${sets.join(", ")} WHERE id = ?`
-  ).bind(...values).run();
+  const result = await c.env.DB.prepare(`UPDATE products SET ${sets.join(", ")} WHERE id = ?`).bind(...values).run();
   if (!result.meta.changes) return jsonError(c, 404, "محصول پیدا نشد.");
   return c.json({ ok: true });
 });
@@ -284,9 +323,7 @@ app.delete("/api/admin/products/:id", requireAdmin, async (c) => {
 
 app.notFound(async (c) => {
   const pathname = new URL(c.req.url).pathname;
-  if (pathname === "/api" || pathname.startsWith("/api/")) {
-    return jsonError(c, 404, "API endpoint not found");
-  }
+  if (pathname === "/api" || pathname.startsWith("/api/")) return jsonError(c, 404, "API endpoint not found");
   if (c.env?.ASSETS?.fetch) return c.env.ASSETS.fetch(c.req.raw);
   return jsonError(c, 404, "Not found");
 });
