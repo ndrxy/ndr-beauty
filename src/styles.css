@@ -838,3 +838,6 @@ footer .footer-links { flex-direction: row; flex-wrap: wrap; gap: 20px; }
   .checkout-form .wide-field { grid-column: auto; }
   .checkout-heading h2 { font-size: 19px; }
 }
+
+.order-address { min-width: 180px; max-width: 280px; white-space: normal; line-height: 1.8; }
+.order-address small { color: #85745a; }
