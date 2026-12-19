@@ -18,7 +18,10 @@
 - [x] Admin login and protected dashboard.
 - [x] Product create, price/stock/image edit and soft-hide APIs.
 - [x] Admin bulk CSV import for supplier catalogues (50 rows per request, duplicate detection, WooCommerce-compatible columns).
-- [x] Imported catalogue items remain hidden with zero selling price until the store owner sets retail prices.
+- [x] Direct paginated supplier catalogue sync and duplicate-safe import are available in the admin dashboard.
+- [x] All 965 supplier products are present in staging D1 with unique source URLs and categorized records.
+- [x] All 965 supplier products are inactive, have zero retail price and stock, and contain no copied supplier images/descriptions until pricing, inventory and image-use rights are confirmed.
+- [x] No fixed retail markup is applied automatically.
 - [x] Dashboard metrics, customer overview and order management.
 - [x] Store settings for shipping cost, bank details and support contact.
 - [x] Checkout creates orders using server-calculated product prices.
@@ -30,7 +33,7 @@
 - [x] One-time admin bootstrap endpoint and setup page.
 - [x] D1 schema and initial migration.
 - [x] Staging CI workflow: tests, Vite build and artifact upload.
-- [x] Latest CI run passed Worker/application tests and Vite build (run 50502342031, commit a1b3cc669825b1e7458191523873bbd8732a6014).
+- [x] Latest completed staging CI run passed Worker/application tests and Vite build (run 50504260804, commit bc60a2d48420b23e1116095dc51721281ce79b7d).
 - [x] Latest Worker backend version was deployed to staging after that successful run.
 
 ## Deployment and security state
@@ -39,7 +42,7 @@
 - [ ] Static storefront assets are not yet deployed to the staging Worker; the CI build artifact is ready, but automated deployment is skipped because the GitHub repository secret is absent.
 - [ ] GitHub Actions secret `CLOUDFLARE_API_TOKEN` is missing; the deploy step currently skips rather than failing.
 - [ ] Cloudflare Worker secret `ADMIN_SETUP_KEY` is not configured; first admin setup remains disabled.
-- [ ] No admin account has been created in staging D1 yet; verified staging D1 currently has zero users, zero products, zero orders, and no store settings.
+- [ ] No admin account has been created in staging D1 yet; verified staging D1 has zero users, 965 inactive supplier products, zero orders, and no store settings.
 - [x] Customer payment receipt upload with MIME signature checks and size limits.
 - [x] Private admin-only receipt image endpoint and manual approve/reject review UI.
 - [x] Approved receipts mark orders as paid and reserve stock; fulfillment transitions are validated server-side.
@@ -61,5 +64,5 @@
 1. Add the Cloudflare API token as a GitHub repository secret to enable automated staging asset deployment; CI now emits an explicit warning when this is missing.
 2. Set the Worker secret `ADMIN_SETUP_KEY`, then create the first admin through `/ahoraxy/setup`.
 3. Finish staging deployment and verify the full checkout and admin flow in a browser.
-4. Import and verify the full product catalogue and images from the supplier catalogue; no unverified products or prices have been seeded.
+4. Confirm the right to reuse supplier product images/descriptions, then add approved media and set retail prices and actual stock before activating any product.
 5. Verify the complete staging website in a browser before considering Production.
