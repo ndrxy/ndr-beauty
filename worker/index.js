@@ -324,6 +324,7 @@ async function handleApi(request, env, url) {
       quantities.set(productId, (quantities.get(productId) || 0) + quantity);
     }
     if (quantities.size > 20) return error(400, "حداکثر ۲۰ محصول متفاوت در هر سفارش مجاز است.");
+    if ([...quantities.values()].some(quantity => quantity > 20)) return error(400, "تعداد هر محصول در سفارش نمی‌تواند بیشتر از ۲۰ باشد.");
 
     const items = [];
     let subtotal = 0;
