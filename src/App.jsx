@@ -176,6 +176,18 @@ function AdminDashboard() {
     } catch (e) { setError(e.message); }
   }
 
+  async function updateOrderStatus(id, status) {
+    setError(""); setNotice("");
+    try {
+      await request(`/api/admin/orders/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status })
+      });
+      setNotice("وضعیت سفارش به‌روزرسانی شد.");
+      await load();
+    } catch (e) { setError(e.message); }
+  }
+
   async function changePassword(event) {
     event.preventDefault();
     setError(""); setNotice("");
@@ -218,7 +230,7 @@ function AdminDashboard() {
       <section className="admin-panel">
         <div className="panel-title"><h2>آخرین سفارش‌ها</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
         {orders.length === 0 ? <p className="admin-empty">هنوز سفارشی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>شماره سفارش</th><th>مشتری</th><th>تلفن</th><th>مبلغ</th><th>وضعیت</th><th>تعداد اقلام</th></tr></thead><tbody>
-          {orders.map(order => <tr key={order.id}><td>{order.order_number}</td><td>{order.customer_name}</td><td>{order.customer_phone}</td><td>{money(order.total_toman)}</td><td><span className="order-status">{order.status}</span></td><td>{Number(order.item_count || 0).toLocaleString("fa-IR")}</td></tr>)}
+          {orders.map(order => <tr key={order.id}><td>{order.order_number}</td><td>{order.customer_name}</td><td>{order.customer_phone}</td><td>{money(order.total_toman)}</td><td><select className="order-status-select" aria-label={`وضعیت سفارش ${order.order_number}`} value={order.status} onChange={e => updateOrderStatus(order.id, e.target.value)}>{[["payment_review","در انتظار بررسی پرداخت"],["processing","در حال آماده‌سازی"],["shipped","ارسال‌شده"],["delivered","تحویل‌شده"],["cancelled","لغوشده"],["refunded","مرجوع‌شده"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></td><td>{Number(order.item_count || 0).toLocaleString("fa-IR")}</td></tr>)}
         </tbody></table></div>}
       </section>
       <section className="admin-panel">
