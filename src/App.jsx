@@ -181,6 +181,7 @@ function AdminDashboard() {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [receipts, setReceipts] = useState([]);
   const [stats, setStats] = useState({ activeProducts: 0, customers: 0, orders: 0, confirmedRevenueToman: 0, lowStockProducts: 0 });
   const [settings, setSettings] = useState({ storeName: "NDR BEAUTY", supportPhone: "", shippingFeeToman: 0, bankName: "", bankOwner: "", bankCard: "", bankAccount: "", bankIban: "", deliveryNote: "" });
   const [loading, setLoading] = useState(true);
@@ -197,17 +198,19 @@ function AdminDashboard() {
       const me = await request("/api/auth/me");
       if (me.user.role !== "admin") throw new Error("دسترسی مدیر لازم است.");
       setUser(me.user);
-      const [data, dashboard, orderData, customerData, settingsData] = await Promise.all([
+      const [data, dashboard, orderData, customerData, settingsData, receiptData] = await Promise.all([
         request("/api/admin/products"),
         request("/api/admin/dashboard"),
         request("/api/admin/orders"),
         request("/api/admin/customers"),
-        request("/api/admin/settings")
+        request("/api/admin/settings"),
+        request("/api/admin/receipts")
       ]);
       setProducts(data.products || []);
       setStats(dashboard.stats || {});
       setOrders(orderData.orders || []);
       setCustomers(customerData.customers || []);
+      setReceipts(receiptData.receipts || []);
       setSettings(current => ({ ...current, ...(settingsData.settings || {}) }));
     } catch (e) {
       if (/وارد حساب|دسترسی مدیر/.test(e.message)) window.location.assign("/ahoraxy");
@@ -262,6 +265,18 @@ function AdminDashboard() {
     } catch (e) { setError(e.message); }
   }
 
+  async function reviewReceipt(id, status) {
+    setError(""); setNotice("");
+    try {
+      await request(`/api/admin/receipts/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, reviewNote: status === "approved" ? "رسید تأیید شد." : "رسید تأیید نشد." })
+      });
+      setNotice(status === "approved" ? "رسید پرداخت تأیید شد؛ سفارش را برای آماده‌سازی تغییر وضعیت دهید." : "رسید رد شد.");
+      await load();
+    } catch (e) { setError(e.message); }
+  }
+
   async function saveSettings(event) {
     event.preventDefault();
     setError(""); setNotice("");
@@ -312,6 +327,16 @@ function AdminDashboard() {
         <div className="admin-stat"><strong>{Number(stats.customers || 0).toLocaleString("fa-IR")}</strong><span>مشتری‌ها</span></div>
         <div className="admin-stat"><strong>{money(stats.confirmedRevenueToman)}</strong><span>فروش تأییدشده</span></div>
         <div className="admin-stat"><strong>{Number(stats.lowStockProducts || 0).toLocaleString("fa-IR")}</strong><span>محصول کم‌موجود</span></div>
+      </section>
+      <section className="admin-panel">
+        <div className="panel-title"><h2>رسیدهای در انتظار بررسی</h2><span className="admin-muted">{receipts.length.toLocaleString("fa-IR")} رسید</span></div>
+        {receipts.length === 0 ? <p className="admin-empty">رسید در انتظار بررسی وجود ندارد.</p> : <div className="receipt-grid">
+          {receipts.map(receipt => <article className="receipt-card" key={receipt.id}>
+            <img src={`data:${receipt.content_type};base64,${receipt.data_base64}`} alt={`رسید سفارش ${receipt.order_number}`} loading="lazy" />
+            <div className="receipt-meta"><strong>{receipt.order_number}</strong><span>{receipt.customer_name} · {receipt.customer_phone}</span><strong>{money(receipt.total_toman)}</strong><small>{new Date(receipt.created_at * 1000).toLocaleString("fa-IR")}</small></div>
+            <div className="receipt-actions"><button className="primary-button" type="button" onClick={() => reviewReceipt(receipt.id, "approved")}>تأیید رسید</button><button className="danger-button" type="button" onClick={() => reviewReceipt(receipt.id, "rejected")}>رد رسید</button></div>
+          </article>)}
+        </div>}
       </section>
       <section className="admin-panel">
         <div className="panel-title"><h2>آخرین سفارش‌ها</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
