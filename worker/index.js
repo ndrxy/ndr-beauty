@@ -647,7 +647,11 @@ async function handleApi(request, env, url) {
       try { details = JSON.parse(last.details_json || "{}"); } catch { return error(500, "اطلاعات بازگردانی قابل خواندن نیست."); }
       if (details.undone) return error(409, "آخرین عملیات گروهی قبلاً بازگردانی شده است.");
       const rows = Array.isArray(details.rows) ? details.rows : [];
-      if (!rows.length || rows.length > 1000) return error(409, "اطلاعات عملیات قبلی معتبر نیست.");
+      if (!rows.length || rows.length > 900) return error(409, "اطلاعات عملیات قبلی معتبر نیست.");
+      const integrity = await env.DB.prepare(
+        "SELECT COUNT(*) AS mismatch FROM json_each(?) AS j LEFT JOIN products p ON p.id = json_extract(j.value, '$.id') WHERE p.id IS NULL OR p.price_toman != CAST(json_extract(j.value, '$.newPrice') AS INTEGER)"
+      ).bind(JSON.stringify(rows)).first();
+      if (Number(integrity?.mismatch || 0) > 0) return error(409, "قیمت بعضی محصولات بعد از عملیات گروهی تغییر کرده است؛ برای جلوگیری از بازنویسی، بازگردانی لغو شد.");
       const now = Math.floor(Date.now() / 1000);
       await env.DB.batch([
         env.DB.prepare(
