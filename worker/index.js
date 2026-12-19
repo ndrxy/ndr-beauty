@@ -307,7 +307,6 @@ async function handleApi(request, env, url) {
     return json({ ok: true, id }, 201);
   }
 
-  const productMatch = pathname.match(/^\/api\/admin\/products\/([^/]+)$/);
   if (productMatch && method === "PATCH") {
     const body = await readJson(request);
     if (!body || typeof body !== "object" || Array.isArray(body)) return error(400, "درخواست نامعتبر است.");
