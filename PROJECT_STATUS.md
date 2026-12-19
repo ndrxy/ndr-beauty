@@ -20,9 +20,9 @@
 - [x] Admin bulk CSV import for supplier catalogues (50 rows per request, duplicate detection, WooCommerce-compatible columns).
 - [x] Direct paginated supplier catalogue sync and duplicate-safe import are available in the admin dashboard.
 - [x] All 965 supplier products are present in staging D1 with unique source URLs and categorized records.
-- [x] All 965 supplier products are loaded in staging D1 with supplier URLs and product images.
-- [x] 963 products have supplier cost and a temporary retail price calculated as supplier cost + 300,000 Toman; 2 products without a valid supplier price remain hidden.
-- [x] 436 priced products are marked available with a conservative one-unit stock placeholder; 527 priced products reported out of stock remain visible but cannot be purchased.
+- [x] All 965 supplier products are loaded in staging D1 with unique supplier URLs and categorized names/SKUs.
+- [x] All 965 supplier products are currently inactive with zero retail price, null purchase cost, zero stock, and no copied images or descriptions.
+- [x] No fixed retail markup or placeholder stock is applied; products cannot be purchased until verified pricing and real stock are entered.
 - [x] Storefront and admin product-list limits increased to include the full 965-product catalogue.
 - [x] Dashboard metrics, customer overview and order management.
 - [x] Store settings for shipping cost, bank details and support contact.
@@ -66,5 +66,5 @@
 1. Add the Cloudflare API token as a GitHub repository secret to enable automated staging asset deployment; CI now emits an explicit warning when this is missing.
 2. Set the Worker secret `ADMIN_SETUP_KEY`, then create the first admin through `/ahoraxy/setup`.
 3. Finish staging deployment and verify the full checkout and admin flow in a browser.
-4. Confirm the right to reuse supplier product images/descriptions, then add approved media and set retail prices and actual stock before activating any product.
+4. Confirm the right to reuse supplier product images/descriptions, then add approved media and set verified retail prices and actual stock before activating any product.
 5. Verify the complete staging website in a browser before considering Production.
