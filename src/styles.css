@@ -1107,3 +1107,32 @@ button, .primary-button, .secondary-button, .danger-button { min-height: 42px; }
   .product-toolbar .product-filters { justify-content: flex-start; }
   .search-result-count { text-align: right; padding: 4px 2px; }
 }
+
+
+/* Multi-page storefront navigation */
+.main-nav { gap: 20px; }
+.nav-categories { position: relative; }
+.nav-categories summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.nav-categories summary::-webkit-details-marker { display: none; }
+.nav-categories summary span { color: var(--gold); margin-right: 5px; }
+.nav-category-menu { position: absolute; top: calc(100% + 17px); right: -18px; width: 235px; padding: 9px; background: #fffefa; border: 1px solid var(--beige); box-shadow: 0 15px 40px #594a351c; z-index: 50; display: grid; }
+.nav-category-menu a { display:flex; justify-content:space-between; padding: 11px 12px; border-bottom:1px solid #f0e9df; }
+.nav-category-menu a:last-child { border:0; }
+.nav-category-menu a:hover { background:var(--cream); color:var(--gold); }
+.header-search { display:flex; align-items:center; gap:7px; }
+.header-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--brown); font:inherit; }
+.search-submit { border:0; background:transparent; color:var(--gold); font-size:18px; padding:0 2px; }
+.route-products { min-height:65vh; }
+.route-products .section-heading { margin-top: 24px; }
+.category-card { text-align:right; color:var(--brown); text-decoration:none; }
+.category-card strong { position:relative; z-index:1; font-size:21px; margin-bottom:9px; }
+.category-card .category-link { position:relative; z-index:1; }
+.product-filters .filter { display:inline-flex; align-items:center; gap:6px; text-decoration:none; }
+@media (max-width:900px) {
+ .nav-category-menu { position:fixed; top:150px; right:12px; left:12px; width:auto; max-height:65vh; overflow:auto; }
+}
+@media (max-width:600px) {
+ .nav-category-menu { top:180px; }
+ .header-search { max-width:none; }
+ .main-nav { align-items:center; }
+}
