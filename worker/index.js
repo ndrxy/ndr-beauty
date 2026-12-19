@@ -1,4 +1,3 @@
-
 import { Hono } from "hono";
 
 const app = new Hono();
@@ -12,11 +11,27 @@ app.get("/api/health", (c) => {
   });
 });
 
-app.notFound((c) => {
+app.notFound(async (c) => {
+  const pathname = new URL(c.req.url).pathname;
+
+  if (pathname === "/api" || pathname.startsWith("/api/")) {
+    return c.json(
+      {
+        ok: false,
+        error: "API endpoint not found"
+      },
+      404
+    );
+  }
+
+  if (c.env?.ASSETS?.fetch) {
+    return c.env.ASSETS.fetch(c.req.raw);
+  }
+
   return c.json(
     {
       ok: false,
-      error: "API endpoint not found"
+      error: "Not found"
     },
     404
   );
