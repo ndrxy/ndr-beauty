@@ -20,12 +20,12 @@
 - [x] Dashboard metrics, customer overview and order management.
 - [x] Store settings for shipping cost, bank details and support contact.
 - [x] Checkout creates orders using server-calculated product prices.
-- [x] Inventory is deducted when an admin moves an order to processing; cancellation restores it.
+- [x] Inventory is reserved exactly once when an admin approves a payment receipt; cancellation restores reserved stock.
 - [x] Password change endpoint and UI.
 - [x] One-time admin bootstrap endpoint and setup page.
 - [x] D1 schema and initial migration.
 - [x] Staging CI workflow: tests, Vite build and artifact upload.
-- [x] Latest completed CI runs have passed tests and build.
+- [x] CI tests and Vite build passed on the last completed validated commit; newer hardening commits are queued for validation.
 
 ## Deployment and security state
 - [x] Staging Worker API deployed directly through Cloudflare.
@@ -36,7 +36,9 @@
 - [ ] No admin account has been created in staging D1 yet.
 - [x] Customer payment receipt upload with MIME signature checks and size limits.
 - [x] Private admin-only receipt image endpoint and manual approve/reject review UI.
-- [x] Approved receipts mark orders as paid; fulfillment is blocked until payment is confirmed.
+- [x] Approved receipts mark orders as paid and reserve stock; fulfillment transitions are validated server-side.
+- [x] Admins cannot manually mark orders as paid or payment-reviewed through the status selector/API.
+- [x] Cancelling an order also closes any pending receipt review.
 - [x] Duplicate pending receipts per order are blocked.
 - [ ] No production deployment has been performed.
 
