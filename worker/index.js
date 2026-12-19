@@ -794,6 +794,12 @@ async function handleApi(request, env, url) {
         .bind(status, now, orderId).run();
     }
 
+    if (status === "cancelled") {
+      await env.DB.prepare(
+        "UPDATE payment_receipts SET status = 'rejected', reviewed_by = ?, review_note = 'سفارش لغو شد.', reviewed_at = ? WHERE order_id = ? AND status = 'pending'"
+      ).bind(adminUser.id, now, orderId).run();
+    }
+
     await env.DB.prepare(
       "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, ?, 'order', ?, ?, ?)"
     ).bind(adminUser.id, "order_status_changed", orderId, JSON.stringify({ from: order.status, to: status }), now).run();
