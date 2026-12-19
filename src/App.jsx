@@ -291,6 +291,10 @@ function CustomerAccount() {
 function AdminDashboard() {
   const [user, setUser] = useState(null);
   const [products, setProducts] = useState([]);
+  const [selectedProductIds, setSelectedProductIds] = useState([]);
+  const [bulkConfig, setBulkConfig] = useState({ scope: "all", category: "", mode: "percent", direction: "increase", amount: "10" });
+  const [bulkPreview, setBulkPreview] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [receipts, setReceipts] = useState([]);
@@ -427,6 +431,51 @@ function AdminDashboard() {
       setNotice("تغییرات ذخیره شد.");
       await load();
     } catch (e) { setError(e.message); }
+  }
+
+  function bulkPayload(action) {
+    return {
+      action,
+      mode: bulkConfig.mode,
+      direction: bulkConfig.direction,
+      amount: Number(bulkConfig.amount),
+      category: bulkConfig.scope === "category" ? bulkConfig.category : "",
+      productIds: bulkConfig.scope === "selected" ? selectedProductIds : []
+    };
+  }
+  async function previewBulkPricing() {
+    setBulkBusy(true); setError(""); setNotice(""); setBulkPreview(null);
+    try {
+      if (bulkConfig.scope === "selected" && !selectedProductIds.length) throw new Error("ابتدا حداقل یک محصول را در جدول انتخاب کنید.");
+      const result = await request("/api/admin/pricing-bulk", { method: "POST", body: JSON.stringify(bulkPayload("preview")) });
+      setBulkPreview(result);
+      if (!result.count) setNotice("محصولی با این شرایط برای تغییر قیمت پیدا نشد.");
+    } catch (e) { setError(e.message); }
+    finally { setBulkBusy(false); }
+  }
+  async function applyBulkPricing() {
+    if (!bulkPreview?.rows?.length) return;
+    if (!window.confirm(`قیمت ${bulkPreview.count.toLocaleString("fa-IR")} محصول تغییر کند؟ این عملیات قابل بازگردانی است.`)) return;
+    setBulkBusy(true); setError(""); setNotice("");
+    try {
+      const result = await request("/api/admin/pricing-bulk", { method: "POST", body: JSON.stringify({ ...bulkPayload("apply"), confirm: true, expected: bulkPreview.rows.map(row => ({ id: row.id, oldPrice: row.oldPrice })) }) });
+      setNotice(`قیمت ${Number(result.updated).toLocaleString("fa-IR")} محصول تغییر کرد. برای برگشت از دکمه بازگردانی استفاده کنید.`);
+      setBulkPreview(null);
+      setSelectedProductIds([]);
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBulkBusy(false); }
+  }
+  async function undoBulkPricing() {
+    if (!window.confirm("آخرین تغییر گروهی قیمت بازگردانی شود؟ اگر قیمت محصولی بعداً دستی تغییر کرده باشد، عملیات برای جلوگیری از خراب‌شدن اطلاعات متوقف می‌شود.")) return;
+    setBulkBusy(true); setError(""); setNotice("");
+    try {
+      const result = await request("/api/admin/pricing-bulk", { method: "POST", body: JSON.stringify({ action: "undo" }) });
+      setNotice(`قیمت ${Number(result.restored).toLocaleString("fa-IR")} محصول به مقدار قبلی برگشت.`);
+      setBulkPreview(null);
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBulkBusy(false); }
   }
 
   async function archiveProduct(id) {
@@ -643,9 +692,29 @@ function AdminDashboard() {
         </form>
       </section>
       <section className="admin-panel">
+        <div className="panel-title"><div><span className="eyebrow">BULK PRICE MANAGEMENT</span><h2>مدیریت گروهی قیمت‌ها</h2></div><button className="secondary-button" type="button" onClick={undoBulkPricing} disabled={bulkBusy}>بازگردانی آخرین تغییر گروهی</button></div>
+        <p className="admin-footnote">ابتدا پیش‌نمایش می‌گیری؛ هیچ قیمتی تا زمان تأیید نهایی تغییر نمی‌کند. بازگردانی فقط وقتی انجام می‌شود که قیمت محصولات از زمان عملیات دست‌کاری نشده باشد.</p>
+        <div className="product-form">
+          <label>دامنه تغییر<select value={bulkConfig.scope} onChange={e=>setBulkConfig(v=>({...v,scope:e.target.value}))}><option value="all">تمام محصولات دارای قیمت</option><option value="category">یک دسته‌بندی</option><option value="selected">محصولات انتخاب‌شده در جدول</option></select></label>
+          {bulkConfig.scope==="category" && <label>دسته‌بندی<select value={bulkConfig.category} onChange={e=>setBulkConfig(v=>({...v,category:e.target.value}))}><option value="">انتخاب دسته‌بندی</option>{categories.map(x=><option key={x} value={x}>{x}</option>)}</select></label>}
+          <label>نوع تغییر<select value={bulkConfig.mode} onChange={e=>setBulkConfig(v=>({...v,mode:e.target.value}))}><option value="percent">درصدی</option><option value="fixed">مبلغ ثابت (تومان)</option></select></label>
+          <label>جهت تغییر<select value={bulkConfig.direction} onChange={e=>setBulkConfig(v=>({...v,direction:e.target.value}))}><option value="increase">افزایش</option><option value="decrease">کاهش</option></select></label>
+          <label>{bulkConfig.mode==="percent"?"درصد":"مبلغ به تومان"}<input type="number" min="1" max={bulkConfig.mode==="percent"?"100":"100000000000"} step="1" value={bulkConfig.amount} onChange={e=>setBulkConfig(v=>({...v,amount:e.target.value}))}/></label>
+          <button className="primary-button" type="button" disabled={bulkBusy} onClick={previewBulkPricing}>{bulkBusy?"در حال بررسی...":"نمایش پیش‌نمایش قیمت‌ها"}</button>
+        </div>
+        {bulkConfig.scope==="selected" && <p className="admin-muted">{selectedProductIds.length.toLocaleString("fa-IR")} محصول انتخاب شده است. انتخاب محصولات از جدول پایین انجام می‌شود.</p>}
+        {bulkPreview && <div className="bulk-price-preview">
+          <div className="admin-stats-grid"><div className="admin-stat"><strong>{bulkPreview.count.toLocaleString("fa-IR")}</strong><span>محصول مشمول</span></div><div className="admin-stat"><strong>{money(bulkPreview.totalOldToman)}</strong><span>جمع قیمت قبلی</span></div><div className="admin-stat"><strong>{money(bulkPreview.totalNewToman)}</strong><span>جمع قیمت جدید</span></div></div>
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>دسته‌بندی</th><th>قیمت قبلی</th><th>قیمت جدید</th></tr></thead><tbody>{bulkPreview.rows.slice(0,100).map(row=><tr key={row.id}><td>{row.name}</td><td>{row.category}</td><td>{money(row.oldPrice)}</td><td>{money(row.newPrice)}</td></tr>)}</tbody></table></div>
+          {bulkPreview.count>100 && <p className="admin-footnote">۱۰۰ ردیف اول نمایش داده شده؛ تغییر نهایی شامل همه {bulkPreview.count.toLocaleString("fa-IR")} محصول است.</p>}
+          <button className="primary-button" type="button" disabled={bulkBusy || !bulkPreview.count} onClick={applyBulkPricing}>تأیید و اعمال تغییر قیمت‌ها</button>
+        </div>}
+      </section>
+      <section className="admin-panel">
         <div className="panel-title"><h2>محصولات فروشگاه</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
-        {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>حداقل خرید</th><th>تصویر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+        {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th><input type="checkbox" aria-label="انتخاب همه محصولات قابل مشاهده" checked={products.length>0 && selectedProductIds.length===products.length} onChange={e=>setSelectedProductIds(e.target.checked?products.map(p=>p.id):[])}/></th><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>حداقل خرید</th><th>تصویر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
           {products.map(product => <tr key={product.id}>
+            <td><input type="checkbox" aria-label={`انتخاب ${product.name}`} checked={selectedProductIds.includes(product.id)} onChange={e=>setSelectedProductIds(ids=>e.target.checked?[...ids,product.id]:ids.filter(id=>id!==product.id))}/></td>
             <td><strong>{product.name}</strong><small>{product.brand || "—"}</small>{product.supplier_url && <small><a href={product.supplier_url} target="_blank" rel="noreferrer">مشاهده منبع تأمین</a></small>}</td>
             <td>{product.category}</td>
             <td><input aria-label={`قیمت فروش ${product.name}`} className="table-input" type="number" min="1" defaultValue={product.price_toman} onBlur={e => { if (Number(e.target.value) !== product.price_toman) updateProduct(product.id, { priceToman: Number(e.target.value) }); }} /></td>
