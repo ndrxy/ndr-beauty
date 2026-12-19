@@ -632,6 +632,13 @@ function AdminDashboard() {
 }
 
 function Storefront() {
+  const routePath = decodeURIComponent(window.location.pathname);
+  const routeCategory = routePath.startsWith("/category/") ? routePath.slice("/category/".length) : "";
+  const routeSearch = routePath === "/search" ? new URLSearchParams(window.location.search).get("q") || "" : "";
+  const isHomePage = routePath === "/" || routePath === "";
+  const isSearchPage = routePath === "/search";
+  const isCategoryPage = Boolean(routeCategory);
+  const categoryPath = value => "/category/" + encodeURIComponent(value);
   const [cart, setCart] = useState([]);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
@@ -642,8 +649,8 @@ function Storefront() {
   const [orderConfirmation, setOrderConfirmation] = useState(null);
   const [storeSettings, setStoreSettings] = useState({});
   const [checkoutForm, setCheckoutForm] = useState({ customerName: "", customerPhone: "", shippingAddress: "", postalCode: "" });
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("همه محصولات");
+  const [search, setSearch] = useState(routeSearch);
+  const [category, setCategory] = useState(routeCategory || "همه محصولات");
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -743,10 +750,14 @@ function Storefront() {
     <header className="site-header">
       <Brand />
       <nav className="main-nav" aria-label="منوی اصلی">
-        <a href="/">خانه</a><a href="#categories">دسته‌بندی‌ها</a><a href="#products">فروشگاه</a><a href="#about">درباره ما</a><a href="#contact">تماس با ما</a>
+        <a href="/">خانه</a>
+        <details className="nav-categories"><summary>دسته‌بندی محصولات <span>⌄</span></summary><div className="nav-category-menu">
+          {categories.map(item => <a key={item} href={categoryPath(item)}>{item}<span>←</span></a>)}
+        </div></details>
+        <a href="/category/%D9%87%D9%85%D9%87%20%D9%85%D8%AD%D8%B5%D9%88%D9%84%D8%A7%D8%AA">فروشگاه</a><a href="/#about">درباره ما</a><a href="/#contact">تماس با ما</a>
       </nav>
       <div className="header-actions">
-        <label className="header-search"><span aria-hidden="true">⌕</span><input value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === "Enter") document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }} placeholder="نام، برند یا دسته محصول..." aria-label="جست‌وجوی نام، برند یا دسته محصولات" />{search && <button type="button" className="search-clear" aria-label="پاک کردن جست‌وجو" onClick={() => setSearch("")}>×</button>}</label>
+        <form className="header-search" action="/search" method="get"><span aria-hidden="true">⌕</span><input name="q" defaultValue={routeSearch} placeholder="نام، برند یا دسته محصول..." aria-label="جست‌وجوی نام، برند یا دسته محصولات" /><button type="submit" className="search-submit" aria-label="جست‌وجو">←</button></form>
         <a className="account-link" href="/account">حساب کاربری</a>
         <button className="cart-button" type="button" onClick={() => { setCheckoutError(""); setOrderConfirmation(null); setCheckoutOpen(true); }}><span>سبد خرید</span><span className="cart-count">{cart.length}</span></button>
       </div>
@@ -800,22 +811,22 @@ function Storefront() {
         </>}
       </section>
     </div>}
-    <section className="hero">
+    {isHomePage && <section className="hero">
       <div className="hero-content"><span className="eyebrow">NDR BEAUTY COLLECTION</span><h1>زیبایی تو،<br />امضای انتخاب توست.</h1><p>دنیایی از محصولات آرایشی و مراقبتی را کشف کن و زیبایی را با انتخابی هوشمندانه تجربه کن.</p><a className="primary-button" href="#products">مشاهده محصولات <span>←</span></a></div>
       <div className="hero-visual"><div className="hero-image"><img src={optimizedImageUrl("https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19", 1280)} data-original="https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19" onError={e => { const image=e.currentTarget; if (image.dataset.fallback !== "1") { image.dataset.fallback="1"; image.src=image.dataset.original; } }} alt="محصولات زیبایی" fetchPriority="high" decoding="async" /></div><div className="hero-note"><span>BEAUTY</span><strong>زیبایی در جزئیات است.</strong></div></div>
-    </section>
-    <section className="benefits"><div><span>✧</span><strong>انتخاب هوشمندانه</strong><small>محصولات منتخب زیبایی</small></div><div><span>◇</span><strong>تجربه خرید آسان</strong><small>ساده و مطمئن</small></div><div><span>♡</span><strong>توجه به کیفیت</strong><small>زیبایی با اطمینان</small></div></section>
-    <section className="categories-section" id="categories"><div className="section-heading"><div><span className="eyebrow">EXPLORE OUR WORLD</span><h2>دسته‌بندی محصولات</h2></div><p>آنچه برای زیبایی و مراقبت نیاز داری.</p></div><div className="category-list">{categories.map((item, index) => {
+    </section>}
+    {isHomePage && <section className="benefits"><div><span>✧</span><strong>انتخاب هوشمندانه</strong><small>محصولات منتخب زیبایی</small></div><div><span>◇</span><strong>تجربه خرید آسان</strong><small>ساده و مطمئن</small></div><div><span>♡</span><strong>توجه به کیفیت</strong><small>زیبایی با اطمینان</small></div></section>}
+    {isHomePage && <section className="categories-section" id="categories"><div className="section-heading"><div><span className="eyebrow">EXPLORE OUR WORLD</span><h2>دسته‌بندی محصولات</h2></div><p>آنچه برای زیبایی و مراقبت نیاز داری.</p></div><div className="category-list">{categories.map((item, index) => {
       const count = products.filter(product => product.category === item).length;
-      return <button className="category-card" key={item} onClick={() => { setCategory(item); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}><span className={`category-art category-art-${(index % 3) + 1}`}></span><strong>{item}</strong><span className="category-link">{count.toLocaleString("fa-IR")} محصول · مشاهده ←</span></button>;
+      return <a className="category-card" key={item} href={categoryPath(item)}><span className={`category-art category-art-${(index % 3) + 1}`}></span><strong>{item}</strong><span className="category-link">{count.toLocaleString("fa-IR")} محصول · مشاهده ←</span></a>;
     })}</div></section>
-    <section className="products-section" id="products"><div className="section-heading"><div><span className="eyebrow">OUR COLLECTION</span><h2>محصولات منتخب</h2></div><p>انتخاب‌هایی برای درخشش بیشتر.</p></div>
-      <div className="product-toolbar"><div className="product-filters"><button className={category === "همه محصولات" ? "filter active" : "filter"} onClick={() => setCategory("همه محصولات")}>همه محصولات <small>{products.length.toLocaleString("fa-IR")}</small></button>{categories.map(item => <button key={item} className={category === item ? "filter active" : "filter"} onClick={() => setCategory(item)}>{item}<small>{products.filter(product => product.category === item).length.toLocaleString("fa-IR")}</small></button>)}</div><p className="search-result-count">{filteredProducts.length.toLocaleString("fa-IR")} محصول{search ? ` برای «${search}»` : ""}</p></div>
+    <section className="products-section route-products" id="products"><div className="section-heading"><div><span className="eyebrow">{isSearchPage ? "SEARCH RESULTS" : isCategoryPage ? "SHOP BY CATEGORY" : "OUR COLLECTION"}</span><h2>{isSearchPage ? "نتایج جست‌وجو" : isCategoryPage ? category : "محصولات منتخب"}</h2></div><p>{isSearchPage ? (search ? `نتایج جست‌وجو برای «${search}»` : "عبارت موردنظر را جست‌وجو کنید.") : isCategoryPage ? "محصولات این دسته‌بندی را بررسی کنید." : "انتخاب‌هایی برای درخشش بیشتر."}</p></div>
+      <div className="product-toolbar"><div className="product-filters"><a className={category === "همه محصولات" ? "filter active" : "filter"} href="/">همه محصولات <small>{products.length.toLocaleString("fa-IR")}</small></a>{categories.map(item => <a key={item} className={category === item ? "filter active" : "filter"} href={categoryPath(item)}>{item}<small>{products.filter(product => product.category === item).length.toLocaleString("fa-IR")}</small></a>)}</div><p className="search-result-count">{filteredProducts.length.toLocaleString("fa-IR")} محصول{search ? ` برای «${search}»` : ""}</p></div>
       {loadError && <p className="form-error">{loadError}</p>}
       {loading ? <p className="empty-products">در حال دریافت محصولات...</p> : <div className="product-grid">{filteredProducts.map(product => <article className="product-card" key={product.id}><div className="product-image">{product.image_url && <img src={optimizedImageUrl(product.image_url, 640)} data-original={product.image_url} onError={e => { const image=e.currentTarget; if (image.dataset.fallback !== "1" && image.dataset.original) { image.dataset.fallback="1"; image.src=image.dataset.original; } else { image.style.display="none"; } }} sizes="(max-width: 600px) 48vw, (max-width: 1000px) 31vw, 280px" alt={product.name} loading="lazy" decoding="async" />}{product.is_featured ? <span className="product-tag">منتخب</span> : null}<button className="quick-add" onClick={() => addToCart(product)} type="button" disabled={product.stock_quantity < 1}>{product.stock_quantity > 0 ? "افزودن به سبد خرید +" : "ناموجود"}</button></div><div className="product-info"><span className="product-category">{product.category}</span><h3>{product.name}</h3><div className="product-prices"><strong>{money(product.price_toman)}</strong>{product.compare_at_price_toman ? <del>{money(product.compare_at_price_toman)}</del> : null}</div><small>{product.stock_quantity > 0 ? "موجود" : "ناموجود"}</small></div></article>)}</div>}
       {!loading && filteredProducts.length === 0 && <p className="empty-products">هنوز محصولی در این دسته ثبت نشده است.</p>}
     </section>
-    <section className="promo"><div><span className="eyebrow">A LITTLE MORE BEAUTY</span><h2>زیبایی، یک حس خوب روزانه است.</h2><p>مجموعه محصولات NDR BEAUTY را کشف کن.</p><a href="#products" className="primary-button">خرید و مشاهده محصولات</a></div></section>
+    {isHomePage && <section className="promo"><div><span className="eyebrow">A LITTLE MORE BEAUTY</span><h2>زیبایی، یک حس خوب روزانه است.</h2><p>مجموعه محصولات NDR BEAUTY را کشف کن.</p><a href="#products" className="primary-button">خرید و مشاهده محصولات</a></div></section>
     <section className="about-section" id="about"><span className="eyebrow">ABOUT NDR BEAUTY</span><h2>زیبایی، با انتخابی هوشمندانه</h2><p>در NDR BEAUTY تلاش می‌کنیم تجربه‌ای ساده، دلنشین و متفاوت از انتخاب محصولات زیبایی ارائه دهیم.</p></section>
     <footer id="contact"><div><strong className="footer-brand">NDR BEAUTY</strong><p>زیبایی، با انتخابی هوشمندانه</p></div><div className="footer-links"><a href="#products">محصولات</a><a href="#about">درباره ما</a><a href="#contact">تماس با ما</a><a href="/ahoraxy">مدیریت</a></div><span>© تمامی حقوق محفوظ است.</span></footer>
   </main>;
