@@ -141,7 +141,7 @@ console.log("Supplier currency sample:", JSON.stringify(priced[0] && {
 }));
 
 
-const diagnosticSamples = safeProducts.slice(0, 12);
+const diagnosticSamples = safeProducts.slice(0, 3);
 for (const sample of diagnosticSamples) {
   try {
     const pageResponse = await get(sample.permalink);
