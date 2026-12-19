@@ -619,12 +619,17 @@ async function handleApi(request, env, url) {
   }
 
   if (method === "GET" && pathname === "/api/admin/dashboard") {
-    const [products, customers, orders, revenue, lowStock] = await Promise.all([
+    const [products, customers, orders, revenue, lowStock, margin] = await Promise.all([
       env.DB.prepare("SELECT COUNT(*) AS count FROM products WHERE is_active = 1").first(),
       env.DB.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'customer' AND is_active = 1").first(),
       env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first(),
       env.DB.prepare("SELECT COALESCE(SUM(total_toman), 0) AS total FROM orders WHERE status IN ('paid','processing','shipped','delivered')").first(),
-      env.DB.prepare("SELECT COUNT(*) AS count FROM products WHERE is_active = 1 AND stock_quantity <= 5").first()
+      env.DB.prepare("SELECT COUNT(*) AS count FROM products WHERE is_active = 1 AND stock_quantity <= 5").first(),
+      env.DB.prepare(`SELECT
+        COALESCE(SUM(CASE WHEN oi.unit_cost_toman IS NOT NULL THEN oi.line_total_toman - (oi.unit_cost_toman * oi.quantity) ELSE 0 END), 0) AS gross_margin,
+        COALESCE(SUM(CASE WHEN oi.unit_cost_toman IS NULL THEN oi.quantity ELSE 0 END), 0) AS quantity_without_cost
+        FROM order_items oi JOIN orders o ON o.id = oi.order_id
+        WHERE o.status IN ('paid','processing','shipped','delivered')`).first()
     ]);
     const statusRows = await env.DB.prepare("SELECT status, COUNT(*) AS count FROM orders GROUP BY status").all();
     return json({
@@ -634,6 +639,8 @@ async function handleApi(request, env, url) {
         customers: customers?.count || 0,
         orders: orders?.count || 0,
         confirmedRevenueToman: revenue?.total || 0,
+        grossProductMarginToman: margin?.gross_margin || 0,
+        quantityWithoutCost: margin?.quantity_without_cost || 0,
         lowStockProducts: lowStock?.count || 0,
         ordersByStatus: statusRows.results || []
       }
