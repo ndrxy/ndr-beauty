@@ -92,6 +92,17 @@ describe("NDR BEAUTY Worker API", () => {
     expect(response.status).toBe(403);
   });
 
+  it("protects bulk price preview, apply and undo behind admin authorization", async () => {
+    for (const body of [{ action: "preview", mode: "percent", direction: "increase", amount: 10 }, { action: "undo" }]) {
+      const response = await call("/api/admin/pricing-bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      expect(response.status).toBe(403);
+    }
+  });
+
   it("protects bulk catalogue import behind admin authorization", async () => {
     const response = await call("/api/admin/products/import", {
       method: "POST",
