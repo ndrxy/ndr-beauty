@@ -299,7 +299,7 @@ async function handleApi(request, env, url) {
     const params = [];
     if (category) { query += " AND category = ?"; params.push(category); }
     if (search) { query += " AND (name LIKE ? OR description LIKE ?)"; params.push(`%${search.slice(0, 80)}%`, `%${search.slice(0, 80)}%`); }
-    query += " ORDER BY is_featured DESC, created_at DESC LIMIT 100";
+    query += " ORDER BY is_featured DESC, created_at DESC LIMIT 1000";
     const result = await env.DB.prepare(query).bind(...params).all();
     return json({ ok: true, products: result.results || [] });
   }
@@ -682,7 +682,7 @@ async function handleApi(request, env, url) {
   }
 
   if (method === "GET" && pathname === "/api/admin/products") {
-    const result = await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC LIMIT 500").all();
+    const result = await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC LIMIT 1200").all();
     return json({ ok: true, products: result.results || [] });
   }
 
