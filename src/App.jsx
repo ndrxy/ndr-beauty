@@ -325,6 +325,8 @@ function AdminDashboard() {
   const [supplierSyncProgress, setSupplierSyncProgress] = useState("");
   const [stats, setStats] = useState({ activeProducts: 0, customers: 0, orders: 0, confirmedRevenueToman: 0, lowStockProducts: 0 });
   const [settings, setSettings] = useState({ storeName: "NDR BEAUTY", supportPhone: "", shippingFeeToman: 0, bankName: "", bankOwner: "", bankCard: "", bankAccount: "", bankIban: "", deliveryNote: "" });
+  const [builderDraft, setBuilderDraft] = useState({ sections: ["hero", "benefits", "categories", "products", "promo", "about"], hidden: [], accent: "#b58a55", background: "#fbf8f3", heading: "زیبایی تو، امضای انتخاب توست.", heroText: "دنیایی از محصولات آرایشی و مراقبتی را کشف کن و زیبایی را با انتخابی هوشمندانه تجربه کن." });
+  const [builderSaving, setBuilderSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -353,6 +355,7 @@ function AdminDashboard() {
       setCustomers(customerData.customers || []);
       setReceipts(receiptData.receipts || []);
       setSettings(current => ({ ...current, ...(settingsData.settings || {}) }));
+      if (settingsData.settings?.visualBuilder) setBuilderDraft(current => ({ ...current, ...settingsData.settings.visualBuilder }));
     } catch (e) {
       if (/وارد حساب|دسترسی مدیر/.test(e.message)) window.location.assign("/ahoraxy");
       else setError(e.message);
@@ -469,6 +472,18 @@ function AdminDashboard() {
     } catch (e) { setError(e.message); }
   }
 
+  function previewBuilder(next) {
+    setBuilderDraft(next);
+    document.getElementById("storefront-live-preview")?.contentWindow?.postMessage({ type: "ndr-visual-builder-preview", settings: next }, window.location.origin);
+  }
+  async function saveVisualBuilder() {
+    setBuilderSaving(true); setError(""); setNotice("");
+    try {
+      await request("/api/admin/settings", { method: "PUT", body: JSON.stringify({ ...settings, visualBuilder: builderDraft, shippingFeeToman: Number(settings.shippingFeeToman) }) });
+      setNotice("طراحی فروشگاه ذخیره شد.");
+    } catch (e) { setError(e.message); } finally { setBuilderSaving(false); }
+  }
+
   async function changePassword(event) {
     event.preventDefault();
     setError(""); setNotice("");
@@ -501,6 +516,22 @@ function AdminDashboard() {
       <div className="admin-heading"><div><span className="eyebrow">STORE CONTROL CENTER</span><h1>مدیریت فروشگاه</h1><p>مدیریت کاتالوگ و موجودی NDR BEAUTY</p></div><div className="admin-stat"><strong>{products.length.toLocaleString("fa-IR")}</strong><span>محصول ثبت‌شده</span></div></div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="form-success" role="status">{notice}</p>}
+      <section className="admin-panel visual-builder-panel">
+        <div className="panel-title"><div><span className="eyebrow">LIVE STORE DESIGNER</span><h2>سایت‌ساز بصری</h2></div><button className="primary-button" type="button" onClick={saveVisualBuilder} disabled={builderSaving}>{builderSaving ? "در حال ذخیره..." : "ذخیره طراحی"}</button></div>
+        <p className="admin-footnote">ترتیب و نمایش بخش‌ها را تغییر بده؛ نتیجه در پیش‌نمایش زنده دیده می‌شود. تغییرات پس از ذخیره روی فروشگاه اعمال می‌شوند.</p>
+        <div className="visual-builder-layout">
+          <aside className="visual-builder-controls">
+            <h3>بخش‌های صفحه اصلی</h3>
+            {builderDraft.sections.map((key,index)=><div className="builder-section-row" key={key}><label><input type="checkbox" checked={!builderDraft.hidden.includes(key)} onChange={e=>previewBuilder({...builderDraft,hidden:e.target.checked?builderDraft.hidden.filter(x=>x!==key):[...builderDraft.hidden,key]})}/>{({hero:"بنر اصلی",benefits:"مزیت‌های فروشگاه",categories:"دسته‌بندی‌ها",products:"محصولات",promo:"بنر تبلیغاتی",about:"درباره ما"})[key]}</label><div><button type="button" disabled={index===0} onClick={()=>{const sections=[...builderDraft.sections];[sections[index-1],sections[index]]=[sections[index],sections[index-1]];previewBuilder({...builderDraft,sections});}}>↑</button><button type="button" disabled={index===builderDraft.sections.length-1} onClick={()=>{const sections=[...builderDraft.sections];[sections[index+1],sections[index]]=[sections[index],sections[index+1]];previewBuilder({...builderDraft,sections});}}>↓</button></div></div>)}
+            <h3>رنگ‌ها و متن بنر</h3>
+            <label className="builder-field">رنگ اصلی<input type="color" value={builderDraft.accent} onChange={e=>previewBuilder({...builderDraft,accent:e.target.value})}/></label>
+            <label className="builder-field">پس‌زمینه<input type="color" value={builderDraft.background} onChange={e=>previewBuilder({...builderDraft,background:e.target.value})}/></label>
+            <label className="builder-field">عنوان بنر<input value={builderDraft.heading} onChange={e=>previewBuilder({...builderDraft,heading:e.target.value})}/></label>
+            <label className="builder-field">متن بنر<textarea rows="3" value={builderDraft.heroText} onChange={e=>previewBuilder({...builderDraft,heroText:e.target.value})}/></label>
+          </aside>
+          <div className="visual-builder-preview"><div className="builder-preview-toolbar"><strong>پیش‌نمایش زنده</strong><span>صفحه اصلی فروشگاه</span></div><iframe id="storefront-live-preview" title="پیش‌نمایش زنده فروشگاه" src="/" onLoad={e=>e.currentTarget.contentWindow?.postMessage({type:"ndr-visual-builder-preview",settings:builderDraft},window.location.origin)}/></div>
+        </div>
+      </section>
       <section className="admin-stats-grid" aria-label="آمار فروشگاه">
         <div className="admin-stat"><strong>{Number(stats.activeProducts || 0).toLocaleString("fa-IR")}</strong><span>محصول فعال</span></div>
         <div className="admin-stat"><strong>{Number(stats.orders || 0).toLocaleString("fa-IR")}</strong><span>کل سفارش‌ها</span></div>
@@ -660,10 +691,35 @@ function Storefront() {
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
+    function applyBuilder(config) {
+      const root=document.querySelector(".storefront"); if(!root) return;
+      root.style.setProperty("--builder-accent",config.accent||"#b58a55");
+      root.style.setProperty("--builder-background",config.background||"#fbf8f3");
+      const hero=root.querySelector(".hero");
+      if(hero){const h=hero.querySelector("h1"),p=hero.querySelector("p");if(h&&config.heading)h.textContent=config.heading;if(p&&config.heroText)p.textContent=config.heroText;}
+      const selectors={hero:".hero",benefits:".benefits",categories:".categories-section",products:".products-section",promo:".promo",about:".about-section"};
+      Object.entries(selectors).forEach(([key,selector])=>{const node=root.querySelector(selector);if(node)node.hidden=(config.hidden||[]).includes(key);});
+      (config.sections||[]).forEach(key=>{const node=root.querySelector(selectors[key]);if(node&&node.parentElement===root)root.appendChild(node);});
+    }
+    const receive=e=>{if(e.origin===window.location.origin&&e.data?.type==="ndr-visual-builder-preview")applyBuilder(e.data.settings||{});};
+    window.addEventListener("message",receive); return ()=>window.removeEventListener("message",receive);
+  }, []);
+
+  useEffect(() => {
     Promise.all([request("/api/products"), request("/api/storefront/settings")])
       .then(([data, store]) => {
         setProducts(data.products || []);
         setStoreSettings(store.settings || {});
+        if (store.settings?.visualBuilder) {
+          const config=store.settings.visualBuilder, root=document.querySelector(".storefront");
+          if(root){
+            root.style.setProperty("--builder-accent",config.accent||"#b58a55");root.style.setProperty("--builder-background",config.background||"#fbf8f3");
+            const hero=root.querySelector(".hero");if(hero){const h=hero.querySelector("h1"),p=hero.querySelector("p");if(h&&config.heading)h.textContent=config.heading;if(p&&config.heroText)p.textContent=config.heroText;}
+            const selectors={hero:".hero",benefits:".benefits",categories:".categories-section",products:".products-section",promo:".promo",about:".about-section"};
+            Object.entries(selectors).forEach(([key,selector])=>{const node=root.querySelector(selector);if(node)node.hidden=(config.hidden||[]).includes(key);});
+            (config.sections||[]).forEach(key=>{const node=root.querySelector(selectors[key]);if(node&&node.parentElement===root)root.appendChild(node);});
+          }
+        }
       })
       .catch(e => setLoadError(e.message))
       .finally(() => setLoading(false));
