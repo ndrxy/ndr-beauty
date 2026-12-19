@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS payment_receipts (
   reviewed_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_receipts_order_status ON payment_receipts(order_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_pending_receipt_per_order ON payment_receipts(order_id) WHERE status = 'pending';
 
 CREATE TABLE IF NOT EXISTS admin_audit_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
