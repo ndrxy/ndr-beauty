@@ -513,23 +513,60 @@ async function handleApi(request, env, url) {
     const receipt = await env.DB.prepare("SELECT id, order_id, status FROM payment_receipts WHERE id = ?").bind(receiptId).first();
     if (!receipt) return error(404, "رسید پیدا نشد.");
     if (receipt.status !== "pending") return error(409, "این رسید قبلاً بررسی شده است.");
+    const order = await env.DB.prepare("SELECT id, status, stock_deducted FROM orders WHERE id = ?").bind(receipt.order_id).first();
+    if (!order || order.status !== "payment_review") return error(409, "وضعیت سفارش برای بررسی رسید معتبر نیست.");
+
     const now = Math.floor(Date.now() / 1000);
+    let reservedItems = [];
+    if (status === "approved" && !order.stock_deducted) {
+      const itemsResult = await env.DB.prepare(
+        "SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL"
+      ).bind(order.id).all();
+      const items = itemsResult.results || [];
+      const stockResults = items.length ? await env.DB.batch(items.map(item => env.DB.prepare(
+        "UPDATE products SET stock_quantity = stock_quantity - ?, updated_at = ? WHERE id = ? AND stock_quantity >= ?"
+      ).bind(item.quantity, now, item.product_id, item.quantity))) : [];
+      const failed = stockResults.some(result => !result.meta?.changes);
+      if (failed) {
+        const rollback = stockResults.map((result, index) => result.meta?.changes
+          ? env.DB.prepare("UPDATE products SET stock_quantity = stock_quantity + ?, updated_at = ? WHERE id = ?")
+              .bind(items[index].quantity, now, items[index].product_id)
+          : null).filter(Boolean);
+        if (rollback.length) await env.DB.batch(rollback);
+        return error(409, "موجودی کافی برای تأیید این سفارش وجود ندارد؛ قبل از تأیید پرداخت، موجودی را بررسی کنید.");
+      }
+      reservedItems = items;
+    }
+
+    const nextOrderStatus = status === "approved" ? "paid" : "pending_payment";
+    const nextStockDeducted = status === "approved" ? 1 : order.stock_deducted;
+    const orderUpdated = await env.DB.prepare(
+      "UPDATE orders SET status = ?, stock_deducted = ?, updated_at = ? WHERE id = ? AND status = 'payment_review' AND stock_deducted = ?"
+    ).bind(nextOrderStatus, nextStockDeducted, now, order.id, order.stock_deducted).run();
+    if (!orderUpdated.meta.changes) {
+      if (reservedItems.length) await env.DB.batch(reservedItems.map(item => env.DB.prepare(
+        "UPDATE products SET stock_quantity = stock_quantity + ?, updated_at = ? WHERE id = ?"
+      ).bind(item.quantity, now, item.product_id)));
+      return error(409, "سفارش هم‌زمان تغییر کرده است؛ رسید بررسی نشد.");
+    }
+
     const reviewed = await env.DB.prepare(
       "UPDATE payment_receipts SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'"
     ).bind(status, adminUser.id, reviewNote, now, receiptId).run();
-    if (!reviewed.meta.changes) return error(409, "این رسید هم‌زمان توسط مدیر دیگری بررسی شده است.");
-    const orderUpdated = status === "approved"
-      ? await env.DB.prepare("UPDATE orders SET status = 'paid', updated_at = ? WHERE id = ? AND status = 'payment_review'").bind(now, receipt.order_id).run()
-      : await env.DB.prepare("UPDATE orders SET status = 'pending_payment', updated_at = ? WHERE id = ? AND status = 'payment_review'").bind(now, receipt.order_id).run();
-    if (!orderUpdated.meta.changes) {
-      await env.DB.prepare("UPDATE payment_receipts SET status = 'pending', reviewed_by = NULL, review_note = '', reviewed_at = NULL WHERE id = ? AND status = ?")
-        .bind(receiptId, status).run();
-      return error(409, "وضعیت سفارش تغییر کرده است؛ رسید بررسی نشد.");
+    if (!reviewed.meta.changes) {
+      await env.DB.prepare(
+        "UPDATE orders SET status = 'payment_review', stock_deducted = ?, updated_at = ? WHERE id = ? AND status = ?"
+      ).bind(order.stock_deducted, now, order.id, nextOrderStatus).run();
+      if (reservedItems.length) await env.DB.batch(reservedItems.map(item => env.DB.prepare(
+        "UPDATE products SET stock_quantity = stock_quantity + ?, updated_at = ? WHERE id = ?"
+      ).bind(item.quantity, now, item.product_id)));
+      return error(409, "این رسید هم‌زمان توسط مدیر دیگری بررسی شده است.");
     }
+
     await env.DB.prepare(
       "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'payment_receipt_reviewed', 'payment_receipt', ?, ?, ?)"
-    ).bind(adminUser.id, receiptId, JSON.stringify({ status, reviewNote }), now).run();
-    return json({ ok: true });
+    ).bind(adminUser.id, receiptId, JSON.stringify({ status, reviewNote, stockReserved: reservedItems.length }), now).run();
+    return json({ ok: true, orderStatus: nextOrderStatus });
   }
 
   if (method === "GET" && pathname === "/api/admin/settings") {
