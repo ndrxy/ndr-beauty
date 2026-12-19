@@ -141,7 +141,7 @@ console.log("Supplier currency sample:", JSON.stringify(priced[0] && {
 }));
 
 
-const diagnosticSamples = safeProducts.slice(0, 3);
+const diagnosticSamples = [...safeProducts.filter(product => product.permalink === "https://stararayeshi.com/product/pink-in-sweet-night-blossom-body-mist/"), ...safeProducts.slice(0, 2)];
 for (const sample of diagnosticSamples) {
   try {
     const pageResponse = await get(sample.permalink);
