@@ -85,6 +85,17 @@ describe("NDR BEAUTY Worker API", () => {
     expect(publicSettings.status).toBe(503);
   });
 
+  it("requires customer authentication for receipt uploads and admin authentication for receipt review", async () => {
+    const upload = await call("/api/orders/order-test/receipt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contentType: "image/png", dataBase64: "aGVsbG8=" })
+    });
+    const review = await call("/api/admin/receipts");
+    expect(upload.status).toBe(401);
+    expect(review.status).toBe(403);
+  });
+
   it("maps stored public settings to the storefront field names", async () => {
     const rows = [
       { key: "store_name", value_json: '"NDR BEAUTY"' },
