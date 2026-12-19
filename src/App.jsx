@@ -49,22 +49,31 @@ function parseCsv(text) {
   const headers = rows.shift().map(value => value.toLowerCase().replace(/\s+/g, " ").trim());
   const find = (...names) => headers.findIndex(header => names.includes(header));
   const nameIndex = find("name", "product_name", "title", "نام", "نام محصول", "عنوان");
-  const categoryIndex = find("category", "دسته", "دسته بندی", "دسته‌بندی", "گروه");
+  const categoryIndex = find("category", "categories", "دسته", "دسته بندی", "دسته‌بندی", "گروه");
   if (nameIndex < 0 || categoryIndex < 0) throw new Error("ستون‌های نام محصول و دسته‌بندی در فایل پیدا نشد.");
-  const brandIndex = find("brand", "برند");
+  const brandIndex = find("brand", "brands", "برند");
   const skuIndex = find("sku", "code", "کد", "شناسه");
   const costIndex = find("supplier_price", "cost", "cost_toman", "purchase_price", "قیمت خرید", "قیمت تأمین کننده", "قیمت تامین کننده");
-  const imageIndex = find("image_url", "image", "تصویر", "عکس", "لینک تصویر");
+  const imageIndex = find("image_url", "image", "images", "تصویر", "عکس", "لینک تصویر");
   const descriptionIndex = find("description", "توضیحات", "شرح");
   const toNumber = value => {
     const digits = String(value || "").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g, "");
     return digits ? Number(digits) : null;
   };
+  const categoryFromExport = value => {
+    const parts = String(value || "").split(",").flatMap(group => group.split(/[>\\/]/)).map(part => part.trim()).filter(Boolean);
+    const known = ["مراقبت پوست", "آرایش صورت", "آرایش چشم", "آرایش لب", "ابزار و اکسسوری", "عطر و بهداشت"];
+    for (const part of parts.reverse()) {
+      const normalized = normalizeProductCategory(part);
+      if (known.includes(normalized)) return normalized;
+    }
+    return normalizeProductCategory(parts[0] || "");
+  };
   return rows.map((values, index) => {
     const get = column => column < 0 ? "" : (values[column] || "");
     return {
       name: get(nameIndex),
-      category: normalizeProductCategory(get(categoryIndex).split(",")[0].split(">")[0].trim()),
+      category: categoryFromExport(get(categoryIndex)),
       brand: get(brandIndex).split(",")[0].trim(),
       sku: get(skuIndex) || `STAR-${index + 1}`,
       costToman: toNumber(get(costIndex)),
