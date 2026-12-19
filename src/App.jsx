@@ -384,6 +384,9 @@ function Storefront() {
   const [cart, setCart] = useState([]);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptMessage, setReceiptMessage] = useState("");
+  const [receiptError, setReceiptError] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
   const [orderConfirmation, setOrderConfirmation] = useState(null);
   const [storeSettings, setStoreSettings] = useState({});
@@ -431,6 +434,32 @@ function Storefront() {
     const index = current.findIndex(item => item.id === id);
     return index < 0 ? current : current.filter((_, i) => i !== index);
   });
+  async function uploadReceipt(event) {
+    const file = event.target.files?.[0];
+    if (!file || !orderConfirmation?.order?.id) return;
+    setReceiptError(""); setReceiptMessage("");
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type) || file.size > 700 * 1024) {
+      setReceiptError("فقط تصویر JPG، PNG یا WebP تا حداکثر ۷۰۰ کیلوبایت پذیرفته می‌شود.");
+      event.target.value = "";
+      return;
+    }
+    setReceiptBusy(true);
+    try {
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      const dataBase64 = btoa(binary);
+      await request(`/api/orders/${encodeURIComponent(orderConfirmation.order.id)}/receipt`, {
+        method: "POST",
+        body: JSON.stringify({ contentType: file.type, dataBase64 })
+      });
+      setReceiptMessage("رسید ارسال شد و در انتظار بررسی مدیریت است.");
+    } catch (e) { setReceiptError(e.message); }
+    finally { setReceiptBusy(false); event.target.value = ""; }
+  }
+
   async function submitOrder(event) {
     event.preventDefault();
     setCheckoutError("");
@@ -476,6 +505,14 @@ function Storefront() {
           <p>مبلغ قابل پرداخت: <strong>{money(orderConfirmation.order?.totalToman)}</strong></p>
           <p>کد پیگیری خصوصی: <strong>{orderConfirmation.trackingToken}</strong></p>
           <p className="checkout-note">کد پیگیری را نگه دارید. برای نهایی‌شدن سفارش، مبلغ را به حساب زیر واریز کنید و رسید را به پشتیبانی فروشگاه اطلاع دهید.</p>
+          <div className="receipt-upload">
+            <label>بارگذاری تصویر رسید پرداخت (JPG / PNG / WebP، حداکثر ۷۰۰ کیلوبایت)
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadReceipt} disabled={receiptBusy} />
+            </label>
+            {receiptBusy && <p>در حال ارسال رسید...</p>}
+            {receiptMessage && <p className="form-success" role="status">{receiptMessage}</p>}
+            {receiptError && <p className="form-error" role="alert">{receiptError}</p>}
+          </div>
           <div className="bank-details">
             {storeSettings.bankName && <p>بانک: <strong>{storeSettings.bankName}</strong></p>}
             {storeSettings.bankOwner && <p>صاحب حساب: <strong>{storeSettings.bankOwner}</strong></p>}
