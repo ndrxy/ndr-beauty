@@ -263,6 +263,108 @@ async function handleApi(request, env, url) {
     return json({ ok: true, products: result.results || [] });
   }
 
+  if (method === "GET" && pathname === "/api/orders") {
+    const user = await currentUser(request, env);
+    if (!user) return error(401, "برای مشاهده سفارش‌ها وارد حساب شوید.");
+    const result = await env.DB.prepare(
+      "SELECT id, order_number, subtotal_toman, shipping_toman, discount_toman, total_toman, status, created_at, updated_at FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 100"
+    ).bind(user.id).all();
+    return json({ ok: true, orders: result.results || [] });
+  }
+
+  if (method === "POST" && pathname === "/api/orders") {
+    const user = await currentUser(request, env);
+    if (!user) return error(401, "برای ثبت سفارش ابتدا وارد حساب شوید.");
+    if (!env.DB) return error(503, "پایگاه داده متصل نیست.");
+    const body = await readJson(request);
+    if (!body || !Array.isArray(body.items) || body.items.length < 1 || body.items.length > 30) {
+      return error(400, "سبد خرید معتبر نیست.");
+    }
+    const customerName = String(body.customerName || user.full_name || "").trim();
+    const customerPhone = String(body.customerPhone || user.phone || "").trim();
+    const shippingAddress = String(body.shippingAddress || "").trim();
+    const postalCode = String(body.postalCode || "").trim();
+    if (customerName.length < 2 || customerName.length > 100) return error(400, "نام گیرنده معتبر نیست.");
+    if (!/^09\\d{9}$/.test(customerPhone)) return error(400, "شماره موبایل گیرنده معتبر نیست.");
+    if (shippingAddress.length < 10 || shippingAddress.length > 500) return error(400, "نشانی ارسال باید بین ۱۰ تا ۵۰۰ نویسه باشد.");
+    if (postalCode && !/^\\d{10}$/.test(postalCode)) return error(400, "کد پستی باید ۱۰ رقم باشد.");
+
+    const quantities = new Map();
+    for (const item of body.items) {
+      const productId = String(item?.productId || "").trim();
+      const quantity = Number(item?.quantity);
+      if (!productId || productId.length > 100 || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+        return error(400, "یکی از اقلام سبد خرید معتبر نیست.");
+      }
+      quantities.set(productId, (quantities.get(productId) || 0) + quantity);
+    }
+    if (quantities.size > 20) return error(400, "حداکثر ۲۰ محصول متفاوت در هر سفارش مجاز است.");
+
+    const items = [];
+    let subtotal = 0;
+    for (const [productId, quantity] of quantities) {
+      const product = await env.DB.prepare(
+        "SELECT id, name, price_toman, stock_quantity FROM products WHERE id = ? AND is_active = 1"
+      ).bind(productId).first();
+      if (!product) return error(409, "یکی از محصولات دیگر در دسترس نیست.");
+      if (product.stock_quantity < quantity) return error(409, `موجودی محصول «${product.name}» کافی نیست.`);
+      const lineTotal = product.price_toman * quantity;
+      if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(subtotal + lineTotal)) return error(400, "مبلغ سفارش بیش از حد مجاز است.");
+      subtotal += lineTotal;
+      items.push({ productId, name: product.name, unitPrice: product.price_toman, quantity, lineTotal });
+    }
+
+    let shipping = 0;
+    const shippingSetting = await env.DB.prepare("SELECT value_json FROM store_settings WHERE key = 'shipping_fee_toman'").first();
+    if (shippingSetting?.value_json) {
+      try {
+        const value = Number(JSON.parse(shippingSetting.value_json));
+        if (Number.isSafeInteger(value) && value >= 0) shipping = value;
+      } catch {}
+    }
+    const total = subtotal + shipping;
+    if (!Number.isSafeInteger(total)) return error(400, "مبلغ نهایی سفارش معتبر نیست.");
+
+    const id = crypto.randomUUID();
+    const trackingToken = randomToken();
+    const trackingHash = await sha256(trackingToken);
+    const now = Math.floor(Date.now() / 1000);
+    const orderNumber = `NDR-${now.toString().slice(-8)}-${randomToken().slice(0, 5).toUpperCase()}`;
+    const statements = [
+      env.DB.prepare(
+        `INSERT INTO orders
+         (id, order_number, user_id, customer_name, customer_phone, shipping_address, postal_code,
+          subtotal_toman, shipping_toman, discount_toman, total_toman, status, stock_deducted,
+          tracking_token_hash, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'pending_payment', 0, ?, ?, ?)`
+      ).bind(id, orderNumber, user.id, customerName, customerPhone, shippingAddress, postalCode, subtotal, shipping, total, trackingHash, now, now),
+      ...items.map(item => env.DB.prepare(
+        "INSERT INTO order_items (order_id, product_id, product_name, unit_price_toman, quantity, line_total_toman) VALUES (?, ?, ?, ?, ?, ?)"
+      ).bind(id, item.productId, item.name, item.unitPrice, item.quantity, item.lineTotal))
+    ];
+    await env.DB.batch(statements);
+    return json({
+      ok: true,
+      order: { id, orderNumber, subtotalToman: subtotal, shippingToman: shipping, totalToman: total, status: "pending_payment" },
+      trackingToken
+    }, 201);
+  }
+
+  const customerOrderMatch = pathname.match(new RegExp("^/api/orders/([^/]+)$"));
+  if (method === "GET" && customerOrderMatch) {
+    const user = await currentUser(request, env);
+    if (!user) return error(401, "برای مشاهده سفارش وارد حساب شوید.");
+    const id = decodeURIComponent(customerOrderMatch[1]);
+    const order = await env.DB.prepare(
+      "SELECT id, order_number, customer_name, customer_phone, shipping_address, postal_code, subtotal_toman, shipping_toman, discount_toman, total_toman, status, created_at FROM orders WHERE id = ? AND user_id = ?"
+    ).bind(id, user.id).first();
+    if (!order) return error(404, "سفارش پیدا نشد.");
+    const items = await env.DB.prepare(
+      "SELECT product_name, unit_price_toman, quantity, line_total_toman FROM order_items WHERE order_id = ?"
+    ).bind(id).all();
+    return json({ ok: true, order, items: items.results || [] });
+  }
+
   const productMatch = pathname.match(new RegExp("^/api/admin/products/([^/]+)$"));
   const orderMatch = pathname.match(new RegExp("^/api/admin/orders/([^/]+)$"));
   const knownAdminRoute =
@@ -394,14 +496,55 @@ async function handleApi(request, env, url) {
     const status = String(body?.status || "");
     if (!allowedStatuses.has(status)) return error(400, "وضعیت سفارش معتبر نیست.");
     const orderId = decodeURIComponent(orderMatch[1]);
+    const order = await env.DB.prepare("SELECT id, status, stock_deducted FROM orders WHERE id = ?").bind(orderId).first();
+    if (!order) return error(404, "سفارش پیدا نشد.");
+    if (["shipped", "delivered"].includes(status) && !order.stock_deducted) {
+      return error(409, "برای ارسال سفارش، ابتدا پرداخت و موجودی آن باید تأیید شود.");
+    }
     const now = Math.floor(Date.now() / 1000);
-    const result = await env.DB.prepare(
-      "UPDATE orders SET status = ?, updated_at = ? WHERE id = ?"
-    ).bind(status, now, orderId).run();
-    if (!result.meta.changes) return error(404, "سفارش پیدا نشد.");
+    const itemsResult = await env.DB.prepare(
+      "SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL"
+    ).bind(orderId).all();
+    const items = itemsResult.results || [];
+
+    if (status === "processing" && !order.stock_deducted) {
+      const statements = items.map(item => env.DB.prepare(
+        "UPDATE products SET stock_quantity = stock_quantity - ?, updated_at = ? WHERE id = ? AND is_active = 1 AND stock_quantity >= ?"
+      ).bind(item.quantity, now, item.product_id, item.quantity));
+      const results = statements.length ? await env.DB.batch(statements) : [];
+      const failed = results.some(result => !result.meta?.changes);
+      if (failed) {
+        const rollback = results.map((result, index) => result.meta?.changes
+          ? env.DB.prepare("UPDATE products SET stock_quantity = stock_quantity + ?, updated_at = ? WHERE id = ?")
+              .bind(items[index].quantity, now, items[index].product_id)
+          : null).filter(Boolean);
+        if (rollback.length) await env.DB.batch(rollback);
+        return error(409, "موجودی یکی از محصولات کافی نیست؛ سفارش به مرحله آماده‌سازی نرفت.");
+      }
+      const updated = await env.DB.prepare(
+        "UPDATE orders SET status = ?, stock_deducted = 1, updated_at = ? WHERE id = ? AND stock_deducted = 0"
+      ).bind(status, now, orderId).run();
+      if (!updated.meta.changes) {
+        if (items.length) await env.DB.batch(items.map(item => env.DB.prepare(
+          "UPDATE products SET stock_quantity = stock_quantity + ?, updated_at = ? WHERE id = ?"
+        ).bind(item.quantity, now, item.product_id)));
+        return error(409, "سفارش هم‌زمان تغییر کرده است؛ دوباره تلاش کنید.");
+      }
+    } else if (status === "cancelled" && order.stock_deducted) {
+      if (items.length) await env.DB.batch(items.map(item => env.DB.prepare(
+        "UPDATE products SET stock_quantity = stock_quantity + ?, updated_at = ? WHERE id = ?"
+      ).bind(item.quantity, now, item.product_id)));
+      await env.DB.prepare(
+        "UPDATE orders SET status = ?, stock_deducted = 0, updated_at = ? WHERE id = ?"
+      ).bind(status, now, orderId).run();
+    } else {
+      await env.DB.prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?")
+        .bind(status, now, orderId).run();
+    }
+
     await env.DB.prepare(
       "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, ?, 'order', ?, ?, ?)"
-    ).bind(adminUser.id, "order_status_changed", orderId, JSON.stringify({ status }), now).run();
+    ).bind(adminUser.id, "order_status_changed", orderId, JSON.stringify({ from: order.status, to: status }), now).run();
     return json({ ok: true });
   }
 
