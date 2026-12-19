@@ -372,12 +372,57 @@ async function handleApi(request, env, url) {
     pathname === "/api/admin/dashboard" ||
     pathname === "/api/admin/orders" ||
     pathname === "/api/admin/customers" ||
+    pathname === "/api/admin/settings" ||
     Boolean(productMatch) ||
     Boolean(orderMatch);
   if (!knownAdminRoute) return error(404, "API endpoint not found");
 
   const adminUser = await currentUser(request, env);
   if (!adminUser || adminUser.role !== "admin") return error(403, "دسترسی مدیر لازم است.");
+
+  if (method === "GET" && pathname === "/api/admin/settings") {
+    const result = await env.DB.prepare("SELECT key, value_json FROM store_settings").all();
+    const settings = {};
+    for (const row of result.results || []) {
+      try { settings[row.key] = JSON.parse(row.value_json); } catch { settings[row.key] = null; }
+    }
+    return json({ ok: true, settings });
+  }
+
+  if (method === "PUT" && pathname === "/api/admin/settings") {
+    const body = await readJson(request);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return error(400, "درخواست تنظیمات معتبر نیست.");
+    const allowed = {
+      storeName: "store_name",
+      supportPhone: "support_phone",
+      shippingFeeToman: "shipping_fee_toman",
+      bankName: "bank_name",
+      bankOwner: "bank_owner",
+      bankCard: "bank_card",
+      bankAccount: "bank_account",
+      bankIban: "bank_iban",
+      deliveryNote: "delivery_note"
+    };
+    const entries = Object.entries(body).filter(([key]) => allowed[key]);
+    if (!entries.length) return error(400, "هیچ تنظیم قابل ذخیره‌ای ارسال نشده است.");
+    const now = Math.floor(Date.now() / 1000);
+    const statements = [];
+    for (const [key, value] of entries) {
+      if (key === "shippingFeeToman") {
+        if (!Number.isSafeInteger(value) || value < 0 || value > 100000000) return error(400, "هزینه ارسال معتبر نیست.");
+      } else if (typeof value !== "string" || value.length > 300) {
+        return error(400, "یکی از مقادیر تنظیمات معتبر نیست.");
+      }
+      statements.push(env.DB.prepare(
+        "INSERT INTO store_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at"
+      ).bind(allowed[key], JSON.stringify(value), now));
+    }
+    await env.DB.batch(statements);
+    await env.DB.prepare(
+      "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'store_settings_updated', 'store', 'settings', ?, ?)"
+    ).bind(adminUser.id, JSON.stringify({ keys: entries.map(([key]) => key) }), now).run();
+    return json({ ok: true });
+  }
 
   if (method === "GET" && pathname === "/api/admin/dashboard") {
     const [products, customers, orders, revenue, lowStock] = await Promise.all([
