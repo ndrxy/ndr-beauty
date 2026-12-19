@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-const categories = ["مراقبت پوست", "آرایش صورت", "آرایش چشم", "آرایش لب", "ابزار و اکسسوری", "عطر و بهداشت", "سایر محصولات"];
+const categories = ["مراقبت پوست", "مراقبت مو", "آرایش صورت", "آرایش چشم", "آرایش لب", "ابزار و اکسسوری", "عطر و بهداشت", "سایر محصولات"];
 const money = (value) => new Intl.NumberFormat("fa-IR").format(Number(value || 0)) + " تومان";
 const optimizedImageUrl = (source, width = 640) =>
   source ? `/image?src=${encodeURIComponent(source)}&w=${width}` : "";
