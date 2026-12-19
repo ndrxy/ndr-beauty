@@ -285,9 +285,9 @@ async function handleApi(request, env, url) {
     const shippingAddress = String(body.shippingAddress || "").trim();
     const postalCode = String(body.postalCode || "").trim();
     if (customerName.length < 2 || customerName.length > 100) return error(400, "نام گیرنده معتبر نیست.");
-    if (!/^09\\d{9}$/.test(customerPhone)) return error(400, "شماره موبایل گیرنده معتبر نیست.");
+    if (!/^09\d{9}$/.test(customerPhone)) return error(400, "شماره موبایل گیرنده معتبر نیست.");
     if (shippingAddress.length < 10 || shippingAddress.length > 500) return error(400, "نشانی ارسال باید بین ۱۰ تا ۵۰۰ نویسه باشد.");
-    if (postalCode && !/^\\d{10}$/.test(postalCode)) return error(400, "کد پستی باید ۱۰ رقم باشد.");
+    if (postalCode && !/^\d{10}$/.test(postalCode)) return error(400, "کد پستی باید ۱۰ رقم باشد.");
 
     const quantities = new Map();
     for (const item of body.items) {
