@@ -447,6 +447,7 @@ function AdminDashboard() {
     setBulkBusy(true); setError(""); setNotice(""); setBulkPreview(null);
     try {
       if (bulkConfig.scope === "selected" && !selectedProductIds.length) throw new Error("ابتدا حداقل یک محصول را در جدول انتخاب کنید.");
+      if (bulkConfig.scope === "category" && !bulkConfig.category) throw new Error("ابتدا دسته‌بندی موردنظر را انتخاب کنید.");
       const result = await request("/api/admin/pricing-bulk", { method: "POST", body: JSON.stringify(bulkPayload("preview")) });
       setBulkPreview(result);
       if (!result.count) setNotice("محصولی با این شرایط برای تغییر قیمت پیدا نشد.");
