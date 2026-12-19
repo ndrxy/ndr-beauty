@@ -382,6 +382,50 @@ async function handleApi(request, env, url) {
     }, 201);
   }
 
+  const customerReceiptMatch = pathname.match(new RegExp("^/api/orders/([^/]+)/receipt$"));
+  if (method === "POST" && customerReceiptMatch) {
+    const user = await currentUser(request, env);
+    if (!user) return error(401, "برای ارسال رسید وارد حساب شوید.");
+    const orderId = decodeURIComponent(customerReceiptMatch[1]);
+    const order = await env.DB.prepare(
+      "SELECT id, status FROM orders WHERE id = ? AND user_id = ?"
+    ).bind(orderId, user.id).first();
+    if (!order) return error(404, "سفارش پیدا نشد.");
+    if (!["pending_payment", "payment_review"].includes(order.status)) {
+      return error(409, "برای این سفارش امکان ارسال رسید وجود ندارد.");
+    }
+    const body = await readJson(request);
+    const contentType = String(body?.contentType || "");
+    const dataBase64 = String(body?.dataBase64 || "");
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!allowedTypes.has(contentType) || !dataBase64 || dataBase64.length > 960000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(dataBase64)) {
+      return error(400, "فایل رسید باید تصویر JPG، PNG یا WebP و حداکثر ۷۰۰ کیلوبایت باشد.");
+    }
+    let bytes;
+    try {
+      const binary = atob(dataBase64);
+      bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+    } catch { return error(400, "محتوای فایل رسید معتبر نیست."); }
+    if (bytes.length < 16 || bytes.length > 700 * 1024) return error(400, "حجم فایل رسید مجاز نیست.");
+    const isPng = bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+    const isJpeg = bytes.length >= 3 && bytes[0]===255 && bytes[1]===216 && bytes[2]===255;
+    const isWebp = bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4))==="RIFF" && String.fromCharCode(...bytes.slice(8,12))==="WEBP";
+    if (!(contentType === "image/png" && isPng) &&
+        !(contentType === "image/jpeg" && isJpeg) &&
+        !(contentType === "image/webp" && isWebp)) {
+      return error(400, "نوع واقعی فایل با پسوند اعلام‌شده مطابقت ندارد.");
+    }
+    const receiptId = crypto.randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      "INSERT INTO payment_receipts (id, order_id, object_key, content_type, file_size, data_base64, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)"
+    ).bind(receiptId, orderId, receiptId, contentType, bytes.length, dataBase64, now).run();
+    await env.DB.prepare(
+      "UPDATE orders SET status = 'payment_review', updated_at = ? WHERE id = ?"
+    ).bind(now, orderId).run();
+    return json({ ok: true, receiptId, status: "pending" }, 201);
+  }
+
   const customerOrderMatch = pathname.match(new RegExp("^/api/orders/([^/]+)$"));
   if (method === "GET" && customerOrderMatch) {
     const user = await currentUser(request, env);
@@ -405,12 +449,51 @@ async function handleApi(request, env, url) {
     pathname === "/api/admin/orders" ||
     pathname === "/api/admin/customers" ||
     pathname === "/api/admin/settings" ||
+    pathname === "/api/admin/receipts" ||
+    Boolean(pathname.match(new RegExp("^/api/admin/receipts/([^/]+)$"))) ||
     Boolean(productMatch) ||
     Boolean(orderMatch);
   if (!knownAdminRoute) return error(404, "API endpoint not found");
 
   const adminUser = await currentUser(request, env);
   if (!adminUser || adminUser.role !== "admin") return error(403, "دسترسی مدیر لازم است.");
+
+  if (method === "GET" && pathname === "/api/admin/receipts") {
+    const result = await env.DB.prepare(
+      `SELECT r.id, r.order_id, r.content_type, r.file_size, r.data_base64, r.status, r.review_note, r.created_at,
+              o.order_number, o.customer_name, o.customer_phone, o.total_toman
+       FROM payment_receipts r JOIN orders o ON o.id = r.order_id
+       ORDER BY r.created_at DESC LIMIT 100`
+    ).all();
+    return json({ ok: true, receipts: result.results || [] });
+  }
+
+  const adminReceiptMatch = pathname.match(new RegExp("^/api/admin/receipts/([^/]+)$"));
+  if (adminReceiptMatch && method === "PATCH") {
+    const body = await readJson(request);
+    const status = String(body?.status || "");
+    const reviewNote = String(body?.reviewNote || "").slice(0, 300);
+    if (!["approved", "rejected"].includes(status)) return error(400, "نتیجه بررسی رسید معتبر نیست.");
+    const receiptId = decodeURIComponent(adminReceiptMatch[1]);
+    const receipt = await env.DB.prepare("SELECT id, order_id, status FROM payment_receipts WHERE id = ?").bind(receiptId).first();
+    if (!receipt) return error(404, "رسید پیدا نشد.");
+    if (receipt.status !== "pending") return error(409, "این رسید قبلاً بررسی شده است.");
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      "UPDATE payment_receipts SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'"
+    ).bind(status, adminUser.id, reviewNote, now, receiptId).run();
+    if (status === "approved") {
+      await env.DB.prepare("UPDATE orders SET status = 'payment_review', updated_at = ? WHERE id = ?")
+        .bind(now, receipt.order_id).run();
+    } else {
+      await env.DB.prepare("UPDATE orders SET status = 'pending_payment', updated_at = ? WHERE id = ? AND status = 'payment_review'")
+        .bind(now, receipt.order_id).run();
+    }
+    await env.DB.prepare(
+      "INSERT INTO admin_audit_logs (admin_user_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'payment_receipt_reviewed', 'payment_receipt', ?, ?, ?)"
+    ).bind(adminUser.id, receiptId, JSON.stringify({ status, reviewNote }), now).run();
+    return json({ ok: true });
+  }
 
   if (method === "GET" && pathname === "/api/admin/settings") {
     const result = await env.DB.prepare("SELECT key, value_json FROM store_settings").all();
