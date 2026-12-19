@@ -27,7 +27,9 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run Worker and application tests
         run: npm test
-      - name: Build storefront
+      - name: Build storefront for staging
+        env:
+          CLOUDFLARE_ENV: staging
         run: npm run build
       - name: Upload built storefront for staging deployment
         uses: actions/upload-artifact@v4
@@ -36,3 +38,8 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 1
+      - name: Deploy staging Worker and static assets
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler deploy
