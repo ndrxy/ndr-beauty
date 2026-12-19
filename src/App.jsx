@@ -111,6 +111,7 @@ function AdminDashboard() {
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [stats, setStats] = useState({ activeProducts: 0, customers: 0, orders: 0, confirmedRevenueToman: 0, lowStockProducts: 0 });
+  const [settings, setSettings] = useState({ storeName: "NDR BEAUTY", supportPhone: "", shippingFeeToman: 0, bankName: "", bankOwner: "", bankCard: "", bankAccount: "", bankIban: "", deliveryNote: "" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -125,16 +126,18 @@ function AdminDashboard() {
       const me = await request("/api/auth/me");
       if (me.user.role !== "admin") throw new Error("دسترسی مدیر لازم است.");
       setUser(me.user);
-      const [data, dashboard, orderData, customerData] = await Promise.all([
+      const [data, dashboard, orderData, customerData, settingsData] = await Promise.all([
         request("/api/admin/products"),
         request("/api/admin/dashboard"),
         request("/api/admin/orders"),
-        request("/api/admin/customers")
+        request("/api/admin/customers"),
+        request("/api/admin/settings")
       ]);
       setProducts(data.products || []);
       setStats(dashboard.stats || {});
       setOrders(orderData.orders || []);
       setCustomers(customerData.customers || []);
+      setSettings(current => ({ ...current, ...(settingsData.settings || {}) }));
     } catch (e) {
       if (/وارد حساب|دسترسی مدیر/.test(e.message)) window.location.assign("/ahoraxy");
       else setError(e.message);
@@ -185,6 +188,18 @@ function AdminDashboard() {
       });
       setNotice("وضعیت سفارش به‌روزرسانی شد.");
       await load();
+    } catch (e) { setError(e.message); }
+  }
+
+  async function saveSettings(event) {
+    event.preventDefault();
+    setError(""); setNotice("");
+    try {
+      await request("/api/admin/settings", { method: "PUT", body: JSON.stringify({
+        ...settings,
+        shippingFeeToman: Number(settings.shippingFeeToman)
+      }) });
+      setNotice("تنظیمات فروشگاه ذخیره شد.");
     } catch (e) { setError(e.message); }
   }
 
@@ -250,6 +265,21 @@ function AdminDashboard() {
           <label>آدرس تصویر<input type="url" value={form.imageUrl} onChange={e => change("imageUrl", e.target.value)} placeholder="https://..." /></label>
           <label className="wide-field">توضیحات<textarea rows="3" value={form.description} onChange={e => change("description", e.target.value)} /></label>
           <button className="primary-button" type="submit">ثبت محصول</button>
+        </form>
+      </section>
+      <section className="admin-panel">
+        <h2>تنظیمات فروشگاه و پرداخت</h2>
+        <form className="product-form" onSubmit={saveSettings}>
+          <label>نام فروشگاه<input maxLength="100" value={settings.storeName || ""} onChange={e => setSettings(v => ({ ...v, storeName: e.target.value }))} /></label>
+          <label>شماره پشتیبانی<input inputMode="tel" maxLength="20" value={settings.supportPhone || ""} onChange={e => setSettings(v => ({ ...v, supportPhone: e.target.value }))} /></label>
+          <label>هزینه ارسال (تومان)<input type="number" min="0" max="100000000" value={settings.shippingFeeToman ?? 0} onChange={e => setSettings(v => ({ ...v, shippingFeeToman: e.target.value }))} /></label>
+          <label>نام بانک<input maxLength="100" value={settings.bankName || ""} onChange={e => setSettings(v => ({ ...v, bankName: e.target.value }))} /></label>
+          <label>نام صاحب حساب<input maxLength="100" value={settings.bankOwner || ""} onChange={e => setSettings(v => ({ ...v, bankOwner: e.target.value }))} /></label>
+          <label>شماره کارت<input inputMode="numeric" maxLength="30" value={settings.bankCard || ""} onChange={e => setSettings(v => ({ ...v, bankCard: e.target.value }))} /></label>
+          <label>شماره حساب<input inputMode="numeric" maxLength="40" value={settings.bankAccount || ""} onChange={e => setSettings(v => ({ ...v, bankAccount: e.target.value }))} /></label>
+          <label>شماره شبا<input maxLength="40" value={settings.bankIban || ""} onChange={e => setSettings(v => ({ ...v, bankIban: e.target.value }))} /></label>
+          <label className="wide-field">توضیحات پرداخت و ارسال<textarea rows="3" maxLength="300" value={settings.deliveryNote || ""} onChange={e => setSettings(v => ({ ...v, deliveryNote: e.target.value }))} /></label>
+          <button className="primary-button" type="submit">ذخیره تنظیمات</button>
         </form>
       </section>
       <section className="admin-panel">
