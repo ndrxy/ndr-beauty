@@ -38,8 +38,12 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 1
-      - name: Deploy staging Worker and static assets
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      - name: Deploy staging Worker and static assets when token exists
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx wrangler deploy
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            npx wrangler deploy
+          else
+            echo "Cloudflare deploy skipped: CLOUDFLARE_API_TOKEN is not configured in repository secrets."
+          fi
