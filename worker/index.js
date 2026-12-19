@@ -263,7 +263,7 @@ async function handleApi(request, env, url) {
     return json({ ok: true, products: result.results || [] });
   }
 
-  const productMatch = pathname.match(/^\\/api\\/admin\\/products\\/([^/]+)$/);
+  const productMatch = pathname.match(new RegExp("^/api/admin/products/([^/]+)$"));
   const knownAdminRoute = pathname === "/api/admin/products" || Boolean(productMatch);
   if (!knownAdminRoute) return error(404, "API endpoint not found");
 
