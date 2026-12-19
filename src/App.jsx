@@ -305,7 +305,7 @@ function AdminDashboard() {
   const [supplierSyncProgress, setSupplierSyncProgress] = useState("");
   const [stats, setStats] = useState({ activeProducts: 0, customers: 0, orders: 0, confirmedRevenueToman: 0, lowStockProducts: 0 });
   const [settings, setSettings] = useState({ storeName: "NDR BEAUTY", supportPhone: "", shippingFeeToman: 0, bankName: "", bankOwner: "", bankCard: "", bankAccount: "", bankIban: "", deliveryNote: "" });
-  const [builderDraft, setBuilderDraft] = useState({ sections: ["hero", "benefits", "categories", "products", "promo", "about"], hidden: [], accent: "#b58a55", background: "#fbf8f3", heading: "زیبایی تو، امضای انتخاب توست.", heroText: "دنیایی از محصولات آرایشی و مراقبتی را کشف کن و زیبایی را با انتخابی هوشمندانه تجربه کن." });
+  const [builderDraft, setBuilderDraft] = useState({ sections: ["hero", "benefits", "categories", "products", "promo", "about"], hidden: [], accent: "#b58a55", background: "#fbf8f3", fontFamily: "vazirmatn", fontScale: 1, spacingScale: 1, heading: "زیبایی تو، امضای انتخاب توست.", heroText: "دنیایی از محصولات آرایشی و مراقبتی را کشف کن و زیبایی را با انتخابی هوشمندانه تجربه کن.", announcement: "تجربه‌ای خاص از خرید محصولات زیبایی", heroImageUrl: "", menuHome: "خانه", menuShop: "فروشگاه", menuAbout: "درباره ما", menuContact: "تماس با ما", promoHeading: "زیبایی، یک حس خوب روزانه است.", promoText: "مجموعه محصولات NDR BEAUTY را کشف کن.", footerText: "زیبایی، با انتخابی هوشمندانه" });
   const [builderSaving, setBuilderSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -580,6 +580,19 @@ function AdminDashboard() {
             <label className="builder-field">پس‌زمینه<input type="color" value={builderDraft.background} onChange={e=>previewBuilder({...builderDraft,background:e.target.value})}/></label>
             <label className="builder-field">عنوان بنر<input value={builderDraft.heading} onChange={e=>previewBuilder({...builderDraft,heading:e.target.value})}/></label>
             <label className="builder-field">متن بنر<textarea rows="3" value={builderDraft.heroText} onChange={e=>previewBuilder({...builderDraft,heroText:e.target.value})}/></label>
+            <label className="builder-field">تصویر بنر (نشانی HTTPS)<input type="url" value={builderDraft.heroImageUrl} placeholder="https://..." onChange={e=>previewBuilder({...builderDraft,heroImageUrl:e.target.value})}/></label>
+            <label className="builder-field">فونت فروشگاه<select value={builderDraft.fontFamily||"vazirmatn"} onChange={e=>previewBuilder({...builderDraft,fontFamily:e.target.value})}><option value="vazirmatn">وزیرمتن</option><option value="system">فونت پیش‌فرض دستگاه</option><option value="serif">سریف</option></select></label>
+            <label className="builder-field">اندازه نوشته‌ها<input type="range" min="0.9" max="1.2" step="0.05" value={builderDraft.fontScale||1} onChange={e=>previewBuilder({...builderDraft,fontScale:Number(e.target.value)})}/><small>{Math.round((builderDraft.fontScale||1)*100)}٪</small></label>
+            <label className="builder-field">فاصله بخش‌ها<input type="range" min="0.8" max="1.3" step="0.05" value={builderDraft.spacingScale||1} onChange={e=>previewBuilder({...builderDraft,spacingScale:Number(e.target.value)})}/><small>{Math.round((builderDraft.spacingScale||1)*100)}٪</small></label>
+            <h3>سربرگ، منو و پابرگ</h3>
+            <label className="builder-field">متن نوار بالای سایت<input value={builderDraft.announcement||""} onChange={e=>previewBuilder({...builderDraft,announcement:e.target.value})}/></label>
+            <label className="builder-field">عنوان منوی خانه<input value={builderDraft.menuHome||""} onChange={e=>previewBuilder({...builderDraft,menuHome:e.target.value})}/></label>
+            <label className="builder-field">عنوان منوی فروشگاه<input value={builderDraft.menuShop||""} onChange={e=>previewBuilder({...builderDraft,menuShop:e.target.value})}/></label>
+            <label className="builder-field">عنوان منوی درباره ما<input value={builderDraft.menuAbout||""} onChange={e=>previewBuilder({...builderDraft,menuAbout:e.target.value})}/></label>
+            <label className="builder-field">عنوان منوی تماس<input value={builderDraft.menuContact||""} onChange={e=>previewBuilder({...builderDraft,menuContact:e.target.value})}/></label>
+            <label className="builder-field">عنوان بنر تبلیغاتی<input value={builderDraft.promoHeading||""} onChange={e=>previewBuilder({...builderDraft,promoHeading:e.target.value})}/></label>
+            <label className="builder-field">متن بنر تبلیغاتی<textarea rows="2" value={builderDraft.promoText||""} onChange={e=>previewBuilder({...builderDraft,promoText:e.target.value})}/></label>
+            <label className="builder-field">متن پابرگ<input value={builderDraft.footerText||""} onChange={e=>previewBuilder({...builderDraft,footerText:e.target.value})}/></label>
           </aside>
           <div className="visual-builder-preview"><div className="builder-preview-toolbar"><strong>پیش‌نمایش زنده</strong><span>صفحه اصلی فروشگاه</span></div><iframe id="storefront-live-preview" title="پیش‌نمایش زنده فروشگاه" src="/" onLoad={e=>e.currentTarget.contentWindow?.postMessage({type:"ndr-visual-builder-preview",settings:builderDraft},window.location.origin)}/></div>
         </div>
@@ -737,6 +750,38 @@ function AdminDashboard() {
   </main>;
 }
 
+function applyVisualBuilder(config = {}) {
+  const root = document.querySelector(".storefront");
+  if (!root) return;
+  const fontFamilies = { vazirmatn: '"Vazirmatn", sans-serif', system: 'system-ui, sans-serif', serif: 'Georgia, serif' };
+  root.style.setProperty("--builder-accent", config.accent || "#b58a55");
+  root.style.setProperty("--builder-background", config.background || "#fbf8f3");
+  root.style.setProperty("--builder-font-family", fontFamilies[config.fontFamily] || fontFamilies.vazirmatn);
+  root.style.setProperty("--builder-font-scale", String(Number(config.fontScale) || 1));
+  root.style.setProperty("--builder-space-scale", String(Number(config.spacingScale) || 1));
+  const setText = (selector, value) => { const node = root.querySelector(selector); if (node && typeof value === "string") node.textContent = value; };
+  const hero = root.querySelector(".hero");
+  if (hero) {
+    const heading = hero.querySelector("h1"), body = hero.querySelector("p"), image = hero.querySelector(".hero-image img");
+    if (heading && config.heading) heading.textContent = config.heading;
+    if (body && typeof config.heroText === "string") body.textContent = config.heroText;
+    if (image && typeof config.heroImageUrl === "string" && config.heroImageUrl.startsWith("https://")) {
+      image.src = config.heroImageUrl; image.dataset.original = config.heroImageUrl; image.dataset.fallback = "1";
+    }
+  }
+  setText(".announcement", config.announcement);
+  const menu = root.querySelectorAll(".main-nav > a");
+  [config.menuHome, config.menuShop, config.menuAbout, config.menuContact].forEach((value, index) => {
+    if (menu[index] && typeof value === "string" && value) menu[index].textContent = value;
+  });
+  setText(".promo h2", config.promoHeading);
+  setText(".promo p", config.promoText);
+  setText("footer > div:first-child p", config.footerText);
+  const selectors = { hero: ".hero", benefits: ".benefits", categories: ".categories-section", products: ".products-section", promo: ".promo", about: ".about-section" };
+  Object.entries(selectors).forEach(([key, selector]) => { const node = root.querySelector(selector); if (node) node.hidden = (config.hidden || []).includes(key); });
+  (config.sections || []).forEach(key => { const node = root.querySelector(selectors[key]); if (node && node.parentElement === root) root.insertBefore(node, root.querySelector("footer")); });
+}
+
 function Storefront() {
   const routePath = decodeURIComponent(window.location.pathname);
   const routeCategory = routePath.startsWith("/category/") ? routePath.slice("/category/".length) : "";
@@ -765,17 +810,7 @@ function Storefront() {
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    function applyBuilder(config) {
-      const root=document.querySelector(".storefront"); if(!root) return;
-      root.style.setProperty("--builder-accent",config.accent||"#b58a55");
-      root.style.setProperty("--builder-background",config.background||"#fbf8f3");
-      const hero=root.querySelector(".hero");
-      if(hero){const h=hero.querySelector("h1"),p=hero.querySelector("p");if(h&&config.heading)h.textContent=config.heading;if(p&&config.heroText)p.textContent=config.heroText;}
-      const selectors={hero:".hero",benefits:".benefits",categories:".categories-section",products:".products-section",promo:".promo",about:".about-section"};
-      Object.entries(selectors).forEach(([key,selector])=>{const node=root.querySelector(selector);if(node)node.hidden=(config.hidden||[]).includes(key);});
-      (config.sections||[]).forEach(key=>{const node=root.querySelector(selectors[key]);if(node&&node.parentElement===root)root.insertBefore(node,root.querySelector("footer"));});
-    }
-    const receive=e=>{if(e.origin===window.location.origin&&e.data?.type==="ndr-visual-builder-preview")applyBuilder(e.data.settings||{});};
+    const receive=e=>{if(e.origin===window.location.origin&&e.data?.type==="ndr-visual-builder-preview")applyVisualBuilder(e.data.settings||{});};
     window.addEventListener("message",receive); return ()=>window.removeEventListener("message",receive);
   }, []);
 
@@ -784,16 +819,7 @@ function Storefront() {
       .then(([data, store]) => {
         setProducts(data.products || []);
         setStoreSettings(store.settings || {});
-        if (store.settings?.visualBuilder) {
-          const config=store.settings.visualBuilder, root=document.querySelector(".storefront");
-          if(root){
-            root.style.setProperty("--builder-accent",config.accent||"#b58a55");root.style.setProperty("--builder-background",config.background||"#fbf8f3");
-            const hero=root.querySelector(".hero");if(hero){const h=hero.querySelector("h1"),p=hero.querySelector("p");if(h&&config.heading)h.textContent=config.heading;if(p&&config.heroText)p.textContent=config.heroText;}
-            const selectors={hero:".hero",benefits:".benefits",categories:".categories-section",products:".products-section",promo:".promo",about:".about-section"};
-            Object.entries(selectors).forEach(([key,selector])=>{const node=root.querySelector(selector);if(node)node.hidden=(config.hidden||[]).includes(key);});
-            (config.sections||[]).forEach(key=>{const node=root.querySelector(selectors[key]),footer=root.querySelector("footer");if(node&&node.parentElement===root)root.insertBefore(node,footer);});
-          }
-        }
+        if (store.settings?.visualBuilder) applyVisualBuilder(store.settings.visualBuilder);
       })
       .catch(e => setLoadError(e.message))
       .finally(() => setLoading(false));
