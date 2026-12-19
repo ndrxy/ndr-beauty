@@ -250,6 +250,28 @@ async function handleApi(request, env, url) {
     return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
   }
 
+  if (method === "GET" && pathname === "/api/storefront/settings") {
+    const result = await env.DB.prepare("SELECT key, value_json FROM store_settings").all();
+    const raw = {};
+    for (const row of result.results || []) {
+      try { raw[row.key] = JSON.parse(row.value_json); } catch { raw[row.key] = null; }
+    }
+    return json({
+      ok: true,
+      settings: {
+        storeName: raw.store_name || "NDR BEAUTY",
+        supportPhone: raw.support_phone || "",
+        shippingFeeToman: Number(raw.shipping_fee_toman || 0),
+        bankName: raw.bank_name || "",
+        bankOwner: raw.bank_owner || "",
+        bankCard: raw.bank_card || "",
+        bankAccount: raw.bank_account || "",
+        bankIban: raw.bank_iban || "",
+        deliveryNote: raw.delivery_note || ""
+      }
+    });
+  }
+
   if (method === "GET" && pathname === "/api/products") {
     if (!env.DB) return error(503, "پایگاه داده متصل نیست.");
     const category = searchParams.get("category");
