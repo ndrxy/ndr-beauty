@@ -821,13 +821,22 @@ function Storefront() {
   const cartTotal = cartSubtotal + shippingFee;
 
   const addToCart = (product) => {
-    if (product.stock_quantity < 1) return;
-    setCart(current => [...current, product]);
+    const minimum = Math.max(1, Number(product.min_order_quantity || 1));
+    setCart(current => {
+      const currentQuantity = current.filter(item => item.id === product.id).length;
+      if (product.stock_quantity < minimum || currentQuantity >= product.stock_quantity) return current;
+      const amountToAdd = currentQuantity === 0 ? minimum : 1;
+      if (currentQuantity + amountToAdd > product.stock_quantity) return current;
+      return [...current, ...Array.from({ length: amountToAdd }, () => product)];
+    });
     setOrderConfirmation(null);
   };
   const removeFromCart = (id) => setCart(current => {
-    const index = current.findIndex(item => item.id === id);
-    return index < 0 ? current : current.filter((_, i) => i !== index);
+    const item = current.find(product => product.id === id);
+    if (!item) return current;
+    const minimum = Math.max(1, Number(item.min_order_quantity || 1));
+    const quantity = current.filter(product => product.id === id).length;
+    return quantity <= minimum ? current.filter(product => product.id !== id) : current.filter((product, index) => product.id !== id || index !== current.findIndex(x => x.id === id));
   });
   async function uploadReceipt(event) {
     const file = event.target.files?.[0];
@@ -928,7 +937,7 @@ function Storefront() {
           {checkoutStep === "cart" ? <>
             {cartItems.length === 0 ? <p className="admin-empty">سبد خرید خالی است.</p> : <div className="checkout-items">
               {cartItems.map(({ product, quantity }) => <div className="checkout-item" key={product.id}>
-                <div className="cart-line-main">{product.image_url && <img src={optimizedImageUrl(product.image_url, 160)} alt={product.name} />}<div><a href={`/product/${product.id}`}><strong>{product.name}</strong></a><small>{money(product.price_toman)}</small></div></div><div className="cart-quantity"><button type="button" aria-label="افزایش تعداد" onClick={() => addToCart(product)}>＋</button><strong>{quantity.toLocaleString("fa-IR")}</strong><button type="button" aria-label="کاهش تعداد" onClick={() => removeFromCart(product.id)}>−</button></div>
+                <div className="cart-line-main">{product.image_url && <img src={optimizedImageUrl(product.image_url, 160)} alt={product.name} />}<div><a href={`/product/${product.id}`}><strong>{product.name}</strong></a><small>{money(product.price_toman)}{Number(product.min_order_quantity || 1) > 1 ? ` · حداقل ${Number(product.min_order_quantity).toLocaleString("fa-IR")} عدد` : ""}</small></div></div><div className="cart-quantity"><button type="button" aria-label="افزایش تعداد" disabled={quantity >= product.stock_quantity} onClick={() => addToCart(product)}>＋</button><strong>{quantity.toLocaleString("fa-IR")}</strong><button type="button" aria-label="کاهش تعداد" onClick={() => removeFromCart(product.id)}>−</button></div>
               </div>)}
               <div className="checkout-totals"><span>جمع محصولات</span><strong>{money(cartSubtotal)}</strong></div>
               <div className="checkout-totals"><span>هزینه ارسال</span><strong>{money(shippingFee)}</strong></div>
@@ -964,7 +973,7 @@ function Storefront() {
     {!isProductPage && <section className="products-section route-products" id="products"><div className="section-heading"><div><span className="eyebrow">{isSearchPage ? "SEARCH RESULTS" : isCategoryPage ? "SHOP BY CATEGORY" : "OUR COLLECTION"}</span><h2>{isSearchPage ? "نتایج جست‌وجو" : isCategoryPage ? category : "محصولات منتخب"}</h2></div><p>{isSearchPage ? (search ? `نتایج جست‌وجو برای «${search}»` : "عبارت موردنظر را جست‌وجو کنید.") : isCategoryPage ? "محصولات این دسته‌بندی را بررسی کنید." : "انتخاب‌هایی برای درخشش بیشتر."}</p></div>
       <div className="product-toolbar"><div className="product-filters"><a className={category === "همه محصولات" ? "filter active" : "filter"} href="/">همه محصولات <small>{products.length.toLocaleString("fa-IR")}</small></a>{categories.map(item => <a key={item} className={category === item ? "filter active" : "filter"} href={categoryPath(item)}>{item}<small>{products.filter(product => product.category === item).length.toLocaleString("fa-IR")}</small></a>)}</div><p className="search-result-count">{filteredProducts.length.toLocaleString("fa-IR")} محصول{search ? ` برای «${search}»` : ""}</p></div>
       {loadError && <p className="form-error">{loadError}</p>}
-      {loading ? <p className="empty-products">در حال دریافت محصولات...</p> : <div className="product-grid">{filteredProducts.map(product => <article className="product-card" key={product.id}><a className="product-image product-image-link" href={`/product/${product.id}`}>{product.image_url && <img src={optimizedImageUrl(product.image_url, 640)} data-original={product.image_url} onError={e => { const image=e.currentTarget; if (image.dataset.fallback !== "1" && image.dataset.original) { image.dataset.fallback="1"; image.src=image.dataset.original; } else { image.style.display="none"; } }} sizes="(max-width: 600px) 48vw, (max-width: 1000px) 31vw, 280px" alt={product.name} loading="lazy" decoding="async" />}{product.is_featured ? <span className="product-tag">منتخب</span> : null}<button className="quick-add" onClick={() => addToCart(product)} type="button" disabled={product.stock_quantity < 1}>{product.stock_quantity > 0 ? "افزودن به سبد خرید +" : "ناموجود"}</button></a><div className="product-info"><span className="product-category">{product.category}</span><h3><a href={`/product/${product.id}`}>{product.name}</a></h3><div className="product-prices"><strong>{money(product.price_toman)}</strong>{product.compare_at_price_toman ? <del>{money(product.compare_at_price_toman)}</del> : null}</div><small>{product.stock_quantity > 0 ? "موجود" : "ناموجود"}</small></div></article>)}</div>}
+      {loading ? <p className="empty-products">در حال دریافت محصولات...</p> : <div className="product-grid">{filteredProducts.map(product => <article className="product-card" key={product.id}><a className="product-image product-image-link" href={`/product/${product.id}`}>{product.image_url && <img src={optimizedImageUrl(product.image_url, 640)} data-original={product.image_url} onError={e => { const image=e.currentTarget; if (image.dataset.fallback !== "1" && image.dataset.original) { image.dataset.fallback="1"; image.src=image.dataset.original; } else { image.style.display="none"; } }} sizes="(max-width: 600px) 48vw, (max-width: 1000px) 31vw, 280px" alt={product.name} loading="lazy" decoding="async" />}{product.is_featured ? <span className="product-tag">منتخب</span> : null}<button className="quick-add" onClick={() => addToCart(product)} type="button" disabled={product.stock_quantity < Math.max(1, Number(product.min_order_quantity || 1))}>{product.stock_quantity < 1 ? "ناموجود" : product.stock_quantity < Math.max(1, Number(product.min_order_quantity || 1)) ? "موجودی کمتر از حداقل خرید" : "افزودن به سبد خرید +"}</button></a><div className="product-info"><span className="product-category">{product.category}</span><h3><a href={`/product/${product.id}`}>{product.name}</a></h3><div className="product-prices"><strong>{money(product.price_toman)}</strong>{product.compare_at_price_toman ? <del>{money(product.compare_at_price_toman)}</del> : null}</div><small>{product.stock_quantity > 0 ? "موجود" : "ناموجود"}{Number(product.min_order_quantity || 1) > 1 ? ` · حداقل خرید ${Number(product.min_order_quantity).toLocaleString("fa-IR")} عدد` : ""}</small></div></article>)}</div>}
       {!loading && filteredProducts.length === 0 && <p className="empty-products">هنوز محصولی در این دسته ثبت نشده است.</p>}
     </section>}
     {isHomePage && <section className="promo"><div><span className="eyebrow">A LITTLE MORE BEAUTY</span><h2>زیبایی، یک حس خوب روزانه است.</h2><p>مجموعه محصولات NDR BEAUTY را کشف کن.</p><a href="#products" className="primary-button">خرید و مشاهده محصولات</a></div></section>}
