@@ -19,6 +19,8 @@
 - [x] Product create, price/stock/image edit and soft-hide APIs.
 - [x] Admin bulk CSV import for supplier catalogues (50 rows per request, duplicate detection, WooCommerce-compatible columns).
 - [x] Direct paginated supplier catalogue sync and duplicate-safe import are available in the admin dashboard.
+- [x] Supplier catalogue is imported once; repeated syncs only add genuinely new products and do not overwrite existing owner-managed prices.
+- [x] Every retail price remains owner-defined; no fixed markup or automatic price updates.
 - [x] All 965 supplier products are present in staging D1 with unique source URLs and categorized records.
 - [x] All 965 supplier products are loaded in staging D1 with unique supplier URLs and categorized names/SKUs.
 - [x] All 965 supplier products are currently inactive with zero retail price, null purchase cost, zero stock, and no copied images or descriptions.
