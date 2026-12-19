@@ -993,6 +993,29 @@ export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
+      if (url.pathname === "/image") {
+        const source = url.searchParams.get("src");
+        const width = Number(url.searchParams.get("w") || 640);
+        if (!source || ![320, 640, 960, 1280].includes(width)) {
+          return secureResponse(error(400, "Invalid image request"));
+        }
+        let sourceUrl;
+        try { sourceUrl = new URL(source); } catch { return secureResponse(error(400, "Invalid image URL")); }
+        const allowedHost = sourceUrl.hostname === "stararayeshi.com" || sourceUrl.hostname === "images.unsplash.com";
+        if (sourceUrl.protocol !== "https:" || !allowedHost ||
+            (sourceUrl.hostname === "stararayeshi.com" && !sourceUrl.pathname.startsWith("/wp-content/uploads/"))) {
+          return secureResponse(error(403, "Image source is not allowed"));
+        }
+        const imageResponse = await fetch(sourceUrl.toString(), {
+          cf: { image: { width, fit: "scale-down", format: "webp", quality: 80 } }
+        });
+        if (!imageResponse.ok) return secureResponse(error(502, "Image source could not be optimized"));
+        const headers = new Headers(imageResponse.headers);
+        headers.set("Content-Type", "image/webp");
+        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        headers.set("X-Content-Type-Options", "nosniff");
+        return secureResponse(new Response(imageResponse.body, { status: 200, headers }));
+      }
       if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
         return secureResponse(await handleApi(request, env, url));
       }
