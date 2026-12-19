@@ -83,6 +83,15 @@ describe("NDR BEAUTY Worker API", () => {
     expect(response.status).toBe(403);
   });
 
+  it("protects minimum purchase quantity updates behind admin authorization", async () => {
+    const response = await call("/api/admin/products/product-test", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ minOrderQuantity: 3 })
+    });
+    expect(response.status).toBe(403);
+  });
+
   it("protects bulk catalogue import behind admin authorization", async () => {
     const response = await call("/api/admin/products/import", {
       method: "POST",
