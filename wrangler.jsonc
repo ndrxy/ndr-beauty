@@ -1,22 +1,37 @@
-
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "ndr-beauty",
   "main": "./worker/index.js",
   "compatibility_date": "2026-12-18",
   "assets": {
+    "directory": "./dist",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "APP_ENV": "production"
+    "APP_ENV": "production",
+    "ADMIN_USERNAME": "AhoraXY0"
   },
   "env": {
     "staging": {
       "name": "ndr-beauty-staging",
       "vars": {
-        "APP_ENV": "staging"
-      }
+        "APP_ENV": "staging",
+        "ADMIN_USERNAME": "AhoraXY0"
+      },
+      "assets": {
+        "directory": "./dist",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"]
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "ndr-beauty-staging-db",
+          "database_id": "8537fd8f-f74b-4890-9a20-54b94fea0af7",
+          "migrations_dir": "migrations"
+        }
+      ]
     }
   }
 }
