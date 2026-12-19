@@ -14,6 +14,10 @@ describe("NDR BEAUTY Worker API", () => {
     expect(data.app).toBe("NDR BEAUTY");
     expect(data.environment).toBe("test");
     expect(data.timestamp).toBeDefined();
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(response.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(response.headers.get("Strict-Transport-Security")).toContain("max-age=31536000");
   });
 
   it("returns JSON 404 for unknown API routes", async () => {
