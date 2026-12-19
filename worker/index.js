@@ -676,6 +676,49 @@ async function handleApi(request, env, url) {
     return json({ ok: true, products: result.results || [] });
   }
 
+  if (method === "POST" && pathname === "/api/admin/products/import") {
+    const body = await readJson(request);
+    const rows = body?.products;
+    if (!Array.isArray(rows) || rows.length < 1 || rows.length > 50) {
+      return error(400, "هر بار باید بین ۱ تا ۵۰ محصول وارد شود.");
+    }
+    const normalized = [];
+    for (const row of rows) {
+      const name = String(row?.name || "").trim();
+      const category = String(row?.category || "").trim();
+      const description = String(row?.description || "");
+      const brand = String(row?.brand || "").trim();
+      const sku = String(row?.sku || "").trim();
+      const imageUrl = String(row?.imageUrl || "").trim();
+      const cost = row?.costToman == null || row.costToman === "" ? null : Number(row.costToman);
+      let safeImageUrl = !imageUrl;
+      if (imageUrl) {
+        try { safeImageUrl = new URL(imageUrl).protocol === "https:"; } catch { safeImageUrl = false; }
+      }
+      if (name.length < 2 || name.length > 180 || category.length < 2 || category.length > 80 ||
+          description.length > 5000 || brand.length > 80 || sku.length > 80 ||
+          !safeImageUrl || (cost !== null && (!Number.isSafeInteger(cost) || cost < 0 || cost > 100000000000))) {
+        return error(400, "یکی از ردیف‌های فایل معتبر نیست؛ نام، دسته‌بندی، قیمت خرید و تصویر را بررسی کنید.");
+      }
+      normalized.push({ name, category, description, brand, sku, imageUrl, cost });
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const statements = normalized.map(row => {
+      const id = crypto.randomUUID();
+      const slugPart = row.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 70);
+      const slug = `${id.slice(0, 8)}-${slugPart || "product"}`;
+      return env.DB.prepare(
+        `INSERT INTO products
+         (id, name, slug, description, category, brand, sku, price_toman, compare_at_price_toman, cost_toman, stock_quantity, image_url, is_active, is_featured, created_at, updated_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 0, ?, 0, 0, ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM products WHERE name = ? COLLATE NOCASE AND brand = ? COLLATE NOCASE AND category = ? COLLATE NOCASE)`
+      ).bind(id, row.name, slug, row.description, row.category, row.brand, row.sku, row.cost, row.imageUrl, now, now, row.name, row.brand, row.category);
+    });
+    const results = await env.DB.batch(statements);
+    const imported = results.reduce((sum, result) => sum + Number(result.meta?.changes || 0), 0);
+    return json({ ok: true, received: rows.length, imported, skipped: rows.length - imported, requiresPricing: imported });
+  }
+
   if (method === "POST" && pathname === "/api/admin/products") {
     const body = await readJson(request);
     if (!body) return error(400, "درخواست نامعتبر است.");
