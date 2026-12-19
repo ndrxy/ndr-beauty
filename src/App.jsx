@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-const categories = ["مراقبت پوست", "آرایش صورت", "آرایش چشم", "آرایش لب", "ابزار و اکسسوری", "عطر و بهداشت"];
+const categories = ["مراقبت پوست", "آرایش صورت", "آرایش چشم", "آرایش لب", "ابزار و اکسسوری", "عطر و بهداشت", "سایر محصولات"];
 const money = (value) => new Intl.NumberFormat("fa-IR").format(Number(value || 0)) + " تومان";
 const request = async (url, options = {}) => {
   const response = await fetch(url, {
@@ -609,7 +609,7 @@ function AdminDashboard() {
         <div className="panel-title"><h2>محصولات فروشگاه</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
         {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>تصویر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
           {products.map(product => <tr key={product.id}>
-            <td><strong>{product.name}</strong><small>{product.brand || "—"}</small></td>
+            <td><strong>{product.name}</strong><small>{product.brand || "—"}</small>{product.supplier_url && <small><a href={product.supplier_url} target="_blank" rel="noreferrer">مشاهده منبع تأمین</a></small>}</td>
             <td>{product.category}</td>
             <td><input aria-label={`قیمت فروش ${product.name}`} className="table-input" type="number" min="1" defaultValue={product.price_toman} onBlur={e => { if (Number(e.target.value) !== product.price_toman) updateProduct(product.id, { priceToman: Number(e.target.value) }); }} /></td>
             <td><input aria-label={`قیمت خرید ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.cost_toman ?? ""} onBlur={e => { const value = e.target.value === "" ? null : Number(e.target.value); if (value !== product.cost_toman) updateProduct(product.id, { costToman: value }); }} /></td>
