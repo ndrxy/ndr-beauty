@@ -16,7 +16,9 @@
 - [x] Product listing, search and category filters backed by D1.
 - [x] Customer registration, login, secure session cookies and account order history.
 - [x] Admin login and protected dashboard.
-- [x] Product create, price/stock edit and soft-hide APIs.
+- [x] Product create, price/stock/image edit and soft-hide APIs.
+- [x] Admin bulk CSV import for supplier catalogues (50 rows per request, duplicate detection, WooCommerce-compatible columns).
+- [x] Imported catalogue items remain hidden with zero selling price until the store owner sets retail prices.
 - [x] Dashboard metrics, customer overview and order management.
 - [x] Store settings for shipping cost, bank details and support contact.
 - [x] Checkout creates orders using server-calculated product prices.
