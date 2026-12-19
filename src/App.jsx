@@ -48,14 +48,14 @@ function parseCsv(text) {
   if (rows.length < 2) throw new Error("فایل CSV خالی است یا ردیفی برای واردکردن ندارد.");
   const headers = rows.shift().map(value => value.toLowerCase().replace(/\s+/g, " ").trim());
   const find = (...names) => headers.findIndex(header => names.includes(header));
-  const nameIndex = find("name", "product_name", "title", "نام", "نام محصول", "عنوان");
+  const nameIndex = find("name", "product name", "product_name", "title", "نام", "نام محصول", "عنوان");
   const categoryIndex = find("category", "categories", "دسته", "دسته بندی", "دسته‌بندی", "گروه");
   if (nameIndex < 0 || categoryIndex < 0) throw new Error("ستون‌های نام محصول و دسته‌بندی در فایل پیدا نشد.");
-  const brandIndex = find("brand", "brands", "برند");
+  const brandIndex = find("brand", "brands", "brand(s)", "برند");
   const skuIndex = find("sku", "code", "کد", "شناسه");
-  const costIndex = find("supplier_price", "cost", "cost_toman", "purchase_price", "قیمت خرید", "قیمت تأمین کننده", "قیمت تامین کننده");
+  const costIndex = find("supplier_price", "cost", "cost_toman", "purchase_price", "regular price", "price", "قیمت", "قیمت خرید", "قیمت تأمین کننده", "قیمت تامین کننده");
   const imageIndex = find("image_url", "image", "images", "تصویر", "عکس", "لینک تصویر");
-  const descriptionIndex = find("description", "توضیحات", "شرح");
+  const descriptionIndex = find("description", "short description", "توضیحات", "شرح");
   const toNumber = value => {
     const digits = String(value || "").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g, "");
     return digits ? Number(digits) : null;
