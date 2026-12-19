@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS orders (
   discount_toman INTEGER NOT NULL DEFAULT 0 CHECK (discount_toman >= 0),
   total_toman INTEGER NOT NULL CHECK (total_toman >= 0),
   status TEXT NOT NULL DEFAULT 'pending_payment' CHECK (status IN ('pending_payment','payment_review','paid','processing','shipped','delivered','cancelled','refunded')),
+  stock_deducted INTEGER NOT NULL DEFAULT 0 CHECK (stock_deducted IN (0,1)),
   tracking_token_hash TEXT NOT NULL UNIQUE,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
@@ -107,3 +108,5 @@ CREATE TABLE IF NOT EXISTS store_settings (
   value_json TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created ON admin_audit_logs(created_at);
