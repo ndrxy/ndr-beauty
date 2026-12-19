@@ -740,3 +740,57 @@ a {
   .product-form .wide-field { grid-column: auto; }
   .admin-panel { padding: 18px 13px; }
 }
+
+
+/* Layout alignment for the current storefront markup */
+.brand { display: inline-flex; flex-direction: column; gap: 1px; line-height: 1.15; font-size: 23px; }
+.brand-name { letter-spacing: 1.4px; }
+.brand-subtitle { color: var(--muted); font-size: 9px; font-weight: 500; letter-spacing: 0; }
+.site-header { min-height: 82px; padding: 12px clamp(14px, 3vw, 38px); display: flex; align-items: center; justify-content: space-between; gap: 22px; }
+.site-header .brand { flex: 0 0 auto; }
+.site-header .main-nav { flex: 1 1 auto; justify-content: center; flex-wrap: wrap; }
+.site-header .header-actions { flex: 0 1 auto; }
+.header-search { display: flex; align-items: center; gap: 7px; }
+.header-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--brown); font-size: 11px; }
+.header-search span { font-size: 20px; line-height: 1; color: var(--gold); }
+.account-link { white-space: nowrap; font-size: 12px; }
+.eyebrow { color: var(--gold); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
+.hero-content .primary-button { margin-top: 22px; }
+.hero-image img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 5px; }
+.hero-note { display: grid; gap: 5px; }
+.hero-note span { color: var(--gold); font-size: 10px; letter-spacing: 2px; }
+.hero-note strong { font-size: 12px; }
+.benefits { grid-template-columns: repeat(3, 1fr); }
+.benefits > div { display: grid; gap: 5px; justify-items: center; }
+.benefits > div > span { color: var(--gold); font-size: 22px; }
+.benefits strong { font-size: 13px; }
+.benefits small { color: var(--muted); font-size: 11px; }
+.category-card { width: 100%; border: 0; text-align: right; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 8px; color: var(--brown); }
+.category-card strong, .category-card .category-link { position: relative; z-index: 1; }
+.category-card strong { font-size: 19px; }
+.category-card .category-link { font-size: 11px; }
+.category-art { z-index: 0; }
+.category-art-1 { background: linear-gradient(135deg, #d8c6ad, #f1e7d8); }
+.category-art-2 { background: linear-gradient(135deg, #bba58c, #e8ddcb); }
+.category-art-3 { background: linear-gradient(135deg, #d6b8ad, #f3e5dc); }
+.product-info > small { display: block; margin-top: 7px; color: var(--muted); font-size: 10px; }
+footer { background: #40372c; color: white; padding: 42px clamp(18px, 5vw, 70px) 25px; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 25px; }
+footer .footer-brand { color: white; }
+footer p, footer > span { color: #d1c8bb; font-size: 11px; }
+footer .footer-links { flex-direction: row; flex-wrap: wrap; gap: 20px; }
+@media (max-width: 1000px) {
+  .site-header { flex-wrap: wrap; justify-content: center; }
+  .site-header .main-nav { order: 3; flex-basis: 100%; }
+  .site-header .header-actions { flex: 1 1 100%; justify-content: center; }
+}
+@media (max-width: 600px) {
+  .site-header { padding: 12px 14px; }
+  .site-header .main-nav { overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; white-space: nowrap; }
+  .site-header .header-actions { flex-wrap: wrap; }
+  .account-link { font-size: 11px; }
+  .benefits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .benefits strong { font-size: 10px; }
+  .benefits small { font-size: 9px; }
+  footer { flex-direction: column; }
+  footer .footer-links { gap: 15px; }
+}
