@@ -21,6 +21,9 @@
 - [x] Store settings for shipping cost, bank details and support contact.
 - [x] Checkout creates orders using server-calculated product prices.
 - [x] Inventory is reserved exactly once when an admin approves a payment receipt; cancellation restores reserved stock.
+- [x] Product purchase cost and pre-discount price can be entered and edited in admin.
+- [x] Order items snapshot purchase cost at checkout; historical cost changes do not rewrite old orders.
+- [x] Dashboard shows gross product margin and flags order quantities missing purchase-cost data.
 - [x] Password change endpoint and UI.
 - [x] One-time admin bootstrap endpoint and setup page.
 - [x] D1 schema and initial migration.
@@ -37,6 +40,7 @@
 - [x] Customer payment receipt upload with MIME signature checks and size limits.
 - [x] Private admin-only receipt image endpoint and manual approve/reject review UI.
 - [x] Approved receipts mark orders as paid and reserve stock; fulfillment transitions are validated server-side.
+- [x] Manual paid/payment-review status changes are blocked; receipt approval is the payment confirmation path.
 - [x] Admins cannot manually mark orders as paid or payment-reviewed through the status selector/API.
 - [x] Cancelling an order also closes any pending receipt review.
 - [x] Duplicate pending receipts per order are blocked.
