@@ -152,10 +152,12 @@ async function handleApi(request, env, url) {
 
   if (method === "POST" && pathname === "/api/admin/bootstrap") {
     const setupKey = env.ADMIN_SETUP_KEY;
-    const password = env.ADMIN_BOOTSTRAP_PASSWORD;
-    if (!setupKey || !password) return error(404, "راه‌اندازی اولیه در دسترس نیست.");
-    if (request.headers.get("X-Admin-Setup-Key") !== setupKey) return error(403, "دسترسی غیرمجاز.");
+    if (!setupKey) return error(404, "راه‌اندازی اولیه در دسترس نیست.");
+    if (request.headers.get("X-Admin-Setup-Key") !== setupKey) return error(403, "کلید راه‌اندازی معتبر نیست.");
     if (!env.DB) return error(503, "پایگاه داده متصل نیست.");
+    const body = await readJson(request);
+    const password = String(body?.password || "");
+    if (password.length < 12 || password.length > 128) return error(400, "رمز مدیر باید حداقل ۱۲ نویسه باشد.");
     const existing = await env.DB.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first();
     if (existing) return error(409, "مدیر قبلاً ساخته شده است.");
     const username = env.ADMIN_USERNAME || "AhoraXY0";
