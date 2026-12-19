@@ -418,10 +418,6 @@ async function handleApi(request, env, url) {
     const pendingReceipt = await env.DB.prepare(
       "SELECT id FROM payment_receipts WHERE order_id = ? AND status = 'pending' LIMIT 1"
     ).bind(orderId).first();
-    if (pendingReceipt) return error(409, "یک رسید برای این سفارش در انتظار بررسی است.");
-    const pendingReceipt = await env.DB.prepare(
-      "SELECT id FROM payment_receipts WHERE order_id = ? AND status = 'pending' LIMIT 1"
-    ).bind(orderId).first();
     if (pendingReceipt) return error(409, "برای این سفارش یک رسید در انتظار بررسی وجود دارد.");
 
     const receiptId = crypto.randomUUID();
