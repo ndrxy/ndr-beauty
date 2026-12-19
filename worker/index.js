@@ -693,7 +693,11 @@ async function handleApi(request, env, url) {
 
     let response;
     try {
-      response = await fetch(`https://stararayeshi.com/wp-json/wc/store/v1/products?per_page=100&page=${page}`, {
+      const supplierUrl = new URL("https://stararayeshi.com/wp-json/wc/store/v1/products");
+      supplierUrl.searchParams.set("per_page", "100");
+      supplierUrl.searchParams.set("page", String(page));
+      supplierUrl.searchParams.set("exclude", "541");
+      response = await fetch(supplierUrl, {
         headers: { Accept: "application/json", "User-Agent": "NDR-BEAUTY-Catalogue-Sync/1.0" },
         signal: AbortSignal.timeout(12000)
       });
@@ -707,15 +711,15 @@ async function handleApi(request, env, url) {
     const totalPages = Math.max(page, Math.min(100, Number(response.headers.get("X-WP-TotalPages") || (products.length === 100 ? page + 1 : page))));
     const normalized = products.map(product => {
       const categories = Array.isArray(product.categories) ? product.categories.map(item => String(item?.name || "").trim()).filter(Boolean) : [];
-      const rawCategory = categories.join(" / ") || "سایر محصولات";
+      const rawCategory = categories.join(" / ") || String(product.name || "");
       const key = rawCategory.toLowerCase();
       let category = "سایر محصولات";
       if (/eye|چشم|eyeliner|mascara|shadow/.test(key)) category = "آرایش چشم";
       else if (/face|صورت|concealer|foundation|blush|powder/.test(key)) category = "آرایش صورت";
       else if (/lip|لب|gloss|lipstick|liner/.test(key)) category = "آرایش لب";
       else if (/accessor|ابزار|اکسسوری|brush|sponge|puff|آرایشگاه/.test(key)) category = "ابزار و اکسسوری";
-      else if (/skin|پوست|skincare|cream|serum|cleanser/.test(key)) category = "مراقبت پوست";
-      else if (/perfume|عطر|بهداشت|hygiene|personal care|اسپری/.test(key)) category = "عطر و بهداشت";
+      else if (/hair|مو|شامپو|ماسک مو|روغن مو|سرم مو|skincare|cream|serum|cleanser|skin|پوست/.test(key)) category = /hair|مو|شامپو/.test(key) ? "مراقبت مو" : "مراقبت پوست";
+      else if (/perfume|عطر|بهداشت|hygiene|personal care|اسپری|بادی اسپلش/.test(key)) category = "عطر و بهداشت";
       const name = String(product.name || "").trim().slice(0, 180);
       const sku = String(product.sku || product.id || "").trim().slice(0, 80);
       let supplierUrl = "";
