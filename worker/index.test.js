@@ -78,6 +78,13 @@ describe("NDR BEAUTY Worker API", () => {
     expect(create.status).toBe(401);
   });
 
+  it("protects store settings and returns 503 for public settings without D1", async () => {
+    const adminSettings = await call("/api/admin/settings");
+    const publicSettings = await call("/api/storefront/settings");
+    expect(adminSettings.status).toBe(403);
+    expect(publicSettings.status).toBe(503);
+  });
+
   it("keeps admin bootstrap disabled unless server-side secrets are configured", async () => {
     const response = await call("/api/admin/bootstrap", { method: "POST" });
     expect(response.status).toBe(404);
