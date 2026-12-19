@@ -803,3 +803,6 @@ footer .footer-links { flex-direction: row; flex-wrap: wrap; gap: 20px; }
 .admin-muted { color: #85745a; font-size: 11px; }
 @media (max-width: 850px) { .admin-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .admin-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.order-status-select { max-width: 180px; padding: 7px 9px; border: 1px solid #e8ddcb; border-radius: 5px; background: #fffefa; color: #594a35; font: inherit; font-size: 10px; }
+.order-status-select:focus { outline: 2px solid #b99b63; outline-offset: 1px; }
