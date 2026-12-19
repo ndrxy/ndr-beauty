@@ -1,13 +1,11 @@
 name: Supplier catalog fetch
 
 on:
-  push:
-    branches:
-      - staging
-    paths:
-      - ".github/workflows/supplier-catalog.yml"
-      - "scripts/fetch-supplier-catalog.mjs"
   workflow_dispatch:
+
+concurrency:
+  group: supplier-catalog-staging
+  cancel-in-progress: true
 
 permissions:
   contents: write
