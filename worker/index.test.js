@@ -85,6 +85,23 @@ describe("NDR BEAUTY Worker API", () => {
     expect(publicSettings.status).toBe(503);
   });
 
+  it("maps stored public settings to the storefront field names", async () => {
+    const rows = [
+      { key: "store_name", value_json: '"NDR BEAUTY"' },
+      { key: "support_phone", value_json: '"09120000000"' },
+      { key: "shipping_fee_toman", value_json: "45000" },
+      { key: "bank_card", value_json: '"1234-5678"' }
+    ];
+    const DB = { prepare: () => ({ all: async () => ({ results: rows }) }) };
+    const response = await call("/api/storefront/settings", {}, { APP_ENV: "test", DB });
+    const data = await response.json();
+    expect(response.status).toBe(200);
+    expect(data.settings.storeName).toBe("NDR BEAUTY");
+    expect(data.settings.supportPhone).toBe("09120000000");
+    expect(data.settings.shippingFeeToman).toBe(45000);
+    expect(data.settings.bankCard).toBe("1234-5678");
+  });
+
   it("keeps admin bootstrap disabled unless server-side secrets are configured", async () => {
     const response = await call("/api/admin/bootstrap", { method: "POST" });
     expect(response.status).toBe(404);
