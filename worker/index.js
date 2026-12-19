@@ -771,6 +771,14 @@ async function handleApi(request, env, url) {
     };
     const entries = Object.entries(body).filter(([key]) => allowed[key]);
     if (!entries.length) return error(400, "هیچ فیلد قابل ویرایشی ارسال نشده است.");
+    if (body.isActive === true) {
+      const currentProduct = await env.DB.prepare("SELECT price_toman FROM products WHERE id = ?").bind(decodeURIComponent(productMatch[1])).first();
+      if (!currentProduct) return error(404, "محصول پیدا نشد.");
+      const effectivePrice = body.priceToman === undefined ? currentProduct.price_toman : body.priceToman;
+      if (!Number.isSafeInteger(effectivePrice) || effectivePrice < 1) {
+        return error(409, "برای فعال‌کردن محصول ابتدا قیمت فروش را تعیین کنید.");
+      }
+    }
     const numericKeys = new Set(["priceToman", "compareAtPriceToman", "costToman", "stockQuantity"]);
     const nullableNumeric = new Set(["compareAtPriceToman", "costToman"]);
     const booleanKeys = new Set(["isActive", "isFeatured"]);
