@@ -871,3 +871,7 @@ footer .footer-links { flex-direction: row; flex-wrap: wrap; gap: 20px; }
 
 .customer-receipt-upload { display: inline-grid; gap: 5px; color: #9a7941; font-size: 10px; cursor: pointer; }
 .customer-receipt-upload input { width: 170px; max-width: 100%; font-size: 10px; color: #85745a; }
+
+.product-admin-actions { min-width: 150px; }
+.product-admin-actions .secondary-button, .product-admin-actions .danger-button { margin: 3px 2px; padding: 7px 9px; font-size: 10px; white-space: nowrap; }
+.product-admin-actions .secondary-button:disabled { opacity: .45; cursor: not-allowed; }
