@@ -269,6 +269,9 @@ function AdminDashboard() {
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [receipts, setReceipts] = useState([]);
+  const [importFile, setImportFile] = useState(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importProgress, setImportProgress] = useState("");
   const [stats, setStats] = useState({ activeProducts: 0, customers: 0, orders: 0, confirmedRevenueToman: 0, lowStockProducts: 0 });
   const [settings, setSettings] = useState({ storeName: "NDR BEAUTY", supportPhone: "", shippingFeeToman: 0, bankName: "", bankOwner: "", bankCard: "", bankAccount: "", bankIban: "", deliveryNote: "" });
   const [loading, setLoading] = useState(true);
@@ -305,6 +308,33 @@ function AdminDashboard() {
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
+
+  async function importCatalogue(event) {
+    event.preventDefault();
+    if (!importFile) { setError("ابتدا فایل CSV کاتالوگ را انتخاب کنید."); return; }
+    if (importFile.size > 10 * 1024 * 1024) { setError("حجم فایل CSV نباید بیشتر از ۱۰ مگابایت باشد."); return; }
+    setError(""); setNotice(""); setImportProgress(""); setImportBusy(true);
+    let imported = 0, skipped = 0;
+    try {
+      const rows = parseCsv(await importFile.text());
+      if (rows.length > 2000) throw new Error("در هر نوبت حداکثر ۲۰۰۰ محصول قابل واردکردن است.");
+      for (let offset = 0; offset < rows.length; offset += 50) {
+        const result = await request("/api/admin/products/import", {
+          method: "POST",
+          body: JSON.stringify({ products: rows.slice(offset, offset + 50) })
+        });
+        imported += Number(result.imported || 0);
+        skipped += Number(result.skipped || 0);
+        setImportProgress(`پردازش ${Math.min(offset + 50, rows.length).toLocaleString("fa-IR")} از ${rows.length.toLocaleString("fa-IR")} محصول...`);
+      }
+      setNotice(`${imported.toLocaleString("fa-IR")} محصول وارد شد؛ ${skipped.toLocaleString("fa-IR")} مورد تکراری رد شد. همه محصولات جدید مخفی هستند و تا تعیین قیمت فروش نمایش داده نمی‌شوند.`);
+      setImportFile(null);
+      event.currentTarget.reset();
+      await load();
+    } catch (e) {
+      setError(e.message + (imported ? ` تا اینجا ${imported.toLocaleString("fa-IR")} محصول وارد شده است.` : ""));
+    } finally { setImportBusy(false); setImportProgress(""); }
+  }
 
   function change(key, value) { setForm(current => ({ ...current, [key]: value })); }
 
@@ -461,6 +491,15 @@ function AdminDashboard() {
         </tbody></table></div>}
       </section>
       <section className="admin-panel">
+        <h2>ورود گروهی کاتالوگ از CSV</h2>
+        <p className="admin-footnote">ستون‌های لازم: نام محصول و دسته‌بندی. ستون‌های اختیاری: برند، شناسه، قیمت خرید، لینک تصویر و توضیحات. قیمت فروش صفر می‌ماند و محصولات واردشده مخفی هستند تا قیمت فروش را خودتان تعیین و سپس فعال کنید.</p>
+        <form className="product-form" onSubmit={importCatalogue}>
+          <label className="wide-field">فایل CSV محصولات<input type="file" accept=".csv,text/csv" onChange={e => setImportFile(e.target.files?.[0] || null)} /></label>
+          <button className="primary-button" type="submit" disabled={importBusy || !importFile}>{importBusy ? "در حال واردکردن..." : "واردکردن کاتالوگ"}</button>
+          {importProgress && <p className="admin-muted" role="status">{importProgress}</p>}
+        </form>
+      </section>
+      <section className="admin-panel">
         <h2>افزودن محصول</h2>
         <form className="product-form" onSubmit={addProduct}>
           <label>نام محصول<input required minLength="2" maxLength="180" value={form.name} onChange={e => change("name", e.target.value)} /></label>
@@ -509,7 +548,7 @@ function AdminDashboard() {
             <td><input aria-label={`قیمت خرید ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.cost_toman ?? ""} onBlur={e => { const value = e.target.value === "" ? null : Number(e.target.value); if (value !== product.cost_toman) updateProduct(product.id, { costToman: value }); }} /></td>
             <td><input aria-label={`قیمت قبل از تخفیف ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.compare_at_price_toman ?? ""} onBlur={e => { const value = e.target.value === "" ? null : Number(e.target.value); if (value !== product.compare_at_price_toman) updateProduct(product.id, { compareAtPriceToman: value }); }} /></td>
             <td><input aria-label={`موجودی ${product.name}`} className="table-input" type="number" min="0" defaultValue={product.stock_quantity} onBlur={e => { if (Number(e.target.value) !== product.stock_quantity) updateProduct(product.id, { stockQuantity: Number(e.target.value) }); }} /></td>
-            <td>{product.is_active ? "فعال" : "مخفی"}</td>
+            <td>{Number(product.price_toman) === 0 ? "مخفی · نیازمند قیمت‌گذاری" : product.is_active ? "فعال" : "مخفی"}</td>
             <td><button className="danger-button" onClick={() => archiveProduct(product.id)}>مخفی‌کردن</button></td>
           </tr>)}
         </tbody></table></div>}
