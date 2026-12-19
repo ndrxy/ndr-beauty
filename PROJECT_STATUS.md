@@ -34,7 +34,10 @@
 - [ ] GitHub Actions secret `CLOUDFLARE_API_TOKEN` is missing; the deploy step currently skips rather than failing.
 - [ ] Cloudflare Worker secret `ADMIN_SETUP_KEY` is not configured; first admin setup remains disabled.
 - [ ] No admin account has been created in staging D1 yet.
-- [ ] Payment receipt upload/review is not implemented. Checkout currently shows bank-transfer instructions and support contact.
+- [x] Customer payment receipt upload with MIME signature checks and size limits.
+- [x] Private admin-only receipt image endpoint and manual approve/reject review UI.
+- [x] Approved receipts mark orders as paid; fulfillment is blocked until payment is confirmed.
+- [x] Duplicate pending receipts per order are blocked.
 - [ ] No production deployment has been performed.
 
 ## Safety rules
@@ -48,6 +51,6 @@
 ## Remaining work
 1. Add the Cloudflare API token as a GitHub repository secret to enable automated staging asset deployment.
 2. Set the Worker secret `ADMIN_SETUP_KEY`, then create the first admin through `/ahoraxy/setup`.
-3. Implement private payment receipt upload and manual approval.
+3. Finish staging deployment and verify the full checkout and admin flow in a browser.
 4. Import and verify the full product catalogue and images.
 5. Verify the complete staging website in a browser before considering Production.
