@@ -791,7 +791,7 @@ function Storefront() {
             const hero=root.querySelector(".hero");if(hero){const h=hero.querySelector("h1"),p=hero.querySelector("p");if(h&&config.heading)h.textContent=config.heading;if(p&&config.heroText)p.textContent=config.heroText;}
             const selectors={hero:".hero",benefits:".benefits",categories:".categories-section",products:".products-section",promo:".promo",about:".about-section"};
             Object.entries(selectors).forEach(([key,selector])=>{const node=root.querySelector(selector);if(node)node.hidden=(config.hidden||[]).includes(key);});
-            (config.sections||[]).forEach(key=>{const node=root.querySelector(selectors[key]);if(node&&node.parentElement===root)root.appendChild(node);});
+            (config.sections||[]).forEach(key=>{const node=root.querySelector(selectors[key]),footer=root.querySelector("footer");if(node&&node.parentElement===root)root.insertBefore(node,footer);});
           }
         }
       })
