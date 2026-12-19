@@ -29,3 +29,10 @@ jobs:
         run: npm test
       - name: Build storefront
         run: npm run build
+      - name: Upload built storefront for staging deployment
+        uses: actions/upload-artifact@v4
+        with:
+          name: ndr-beauty-staging-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
