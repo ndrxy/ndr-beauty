@@ -50,6 +50,23 @@ describe("NDR BEAUTY Worker API", () => {
     expect(response.status).toBe(403);
   });
 
+  it("protects dashboard, orders and customer data behind admin authorization", async () => {
+    const paths = ["/api/admin/dashboard", "/api/admin/orders", "/api/admin/customers"];
+    for (const path of paths) {
+      const response = await call(path);
+      expect(response.status).toBe(403);
+    }
+  });
+
+  it("protects order status changes behind admin authorization", async () => {
+    const response = await call("/api/admin/orders/order-test", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "shipped" })
+    });
+    expect(response.status).toBe(403);
+  });
+
   it("keeps admin bootstrap disabled unless server-side secrets are configured", async () => {
     const response = await call("/api/admin/bootstrap", { method: "POST" });
     expect(response.status).toBe(404);
