@@ -364,8 +364,11 @@ function AdminDashboard() {
         <div className="admin-stat"><strong>{Number(stats.orders || 0).toLocaleString("fa-IR")}</strong><span>کل سفارش‌ها</span></div>
         <div className="admin-stat"><strong>{Number(stats.customers || 0).toLocaleString("fa-IR")}</strong><span>مشتری‌ها</span></div>
         <div className="admin-stat"><strong>{money(stats.confirmedRevenueToman)}</strong><span>فروش تأییدشده</span></div>
+        <div className="admin-stat"><strong>{money(stats.grossProductMarginToman)}</strong><span>حاشیه سود ناخالص کالا</span></div>
+        <div className="admin-stat"><strong>{Number(stats.quantityWithoutCost || 0).toLocaleString("fa-IR")}</strong><span>تعداد اقلام بدون بهای خرید</span></div>
         <div className="admin-stat"><strong>{Number(stats.lowStockProducts || 0).toLocaleString("fa-IR")}</strong><span>محصول کم‌موجود</span></div>
       </section>
+      <p className="admin-footnote">حاشیه سود ناخالص فقط از قیمت فروش و بهای خرید ثبت‌شده در زمان سفارش محاسبه می‌شود؛ هزینه ارسال، بسته‌بندی، تبلیغات و سایر هزینه‌های عملیاتی در آن لحاظ نشده‌اند.</p>
       <section className="admin-panel">
         <div className="panel-title"><h2>رسیدهای در انتظار بررسی</h2><span className="admin-muted">{receipts.length.toLocaleString("fa-IR")} رسید</span></div>
         {receipts.length === 0 ? <p className="admin-empty">رسید در انتظار بررسی وجود ندارد.</p> : <div className="receipt-grid">
