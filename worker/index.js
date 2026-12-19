@@ -263,6 +263,10 @@ async function handleApi(request, env, url) {
     return json({ ok: true, products: result.results || [] });
   }
 
+  const productMatch = pathname.match(/^\\/api\\/admin\\/products\\/([^/]+)$/);
+  const knownAdminRoute = pathname === "/api/admin/products" || Boolean(productMatch);
+  if (!knownAdminRoute) return error(404, "API endpoint not found");
+
   const adminUser = await currentUser(request, env);
   if (!adminUser || adminUser.role !== "admin") return error(403, "دسترسی مدیر لازم است.");
 
