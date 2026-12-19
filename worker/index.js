@@ -21,6 +21,16 @@ function error(status, message) {
   return json({ ok: false, error: message }, status);
 }
 
+function secureResponse(response) {
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  headers.set("Strict-Transport-Security", "max-age=31536000");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 async function readJson(request) {
   try { return await request.json(); } catch { return null; }
 }
@@ -914,10 +924,10 @@ export default {
     try {
       const url = new URL(request.url);
       if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-        return await handleApi(request, env, url);
+        return secureResponse(await handleApi(request, env, url));
       }
-      if (env.ASSETS?.fetch) return env.ASSETS.fetch(request);
-      return error(404, "Not found");
+      if (env.ASSETS?.fetch) return secureResponse(await env.ASSETS.fetch(request));
+      return secureResponse(error(404, "Not found"));
     } catch (err) {
       console.error("Worker error:", err);
       return error(500, "Internal server error");
