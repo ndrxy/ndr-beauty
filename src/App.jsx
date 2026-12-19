@@ -277,6 +277,18 @@ function AdminDashboard() {
     } catch (e) { setError(e.message); }
   }
 
+  async function reviewReceipt(id, status) {
+    setError(""); setNotice("");
+    try {
+      await request(`/api/admin/receipts/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status })
+      });
+      setNotice(status === "approved" ? "رسید تأیید شد و سفارش پرداخت‌شده ثبت شد." : "رسید رد شد.");
+      await load();
+    } catch (e) { setError(e.message); }
+  }
+
   async function saveSettings(event) {
     event.preventDefault();
     setError(""); setNotice("");
@@ -341,8 +353,28 @@ function AdminDashboard() {
       <section className="admin-panel">
         <div className="panel-title"><h2>آخرین سفارش‌ها</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
         {orders.length === 0 ? <p className="admin-empty">هنوز سفارشی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>شماره سفارش</th><th>مشتری</th><th>تلفن</th><th>نشانی ارسال</th><th>مبلغ</th><th>وضعیت</th><th>تعداد اقلام</th></tr></thead><tbody>
-          {orders.map(order => <tr key={order.id}><td>{order.order_number}</td><td>{order.customer_name}</td><td>{order.customer_phone}</td><td className="order-address">{order.shipping_address}<small>کد پستی: {order.postal_code || "—"}</small></td><td>{money(order.total_toman)}</td><td><select className="order-status-select" aria-label={`وضعیت سفارش ${order.order_number}`} value={order.status} onChange={e => updateOrderStatus(order.id, e.target.value)}>{[["payment_review","در انتظار بررسی پرداخت"],["processing","در حال آماده‌سازی"],["shipped","ارسال‌شده"],["delivered","تحویل‌شده"],["cancelled","لغوشده"],["refunded","مرجوع‌شده"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></td><td>{Number(order.item_count || 0).toLocaleString("fa-IR")}</td></tr>)}
+          {orders.map(order => <tr key={order.id}><td>{order.order_number}</td><td>{order.customer_name}</td><td>{order.customer_phone}</td><td className="order-address">{order.shipping_address}<small>کد پستی: {order.postal_code || "—"}</small></td><td>{money(order.total_toman)}</td><td><select className="order-status-select" aria-label={`وضعیت سفارش ${order.order_number}`} value={order.status} onChange={e => updateOrderStatus(order.id, e.target.value)}>{[["payment_review","در انتظار بررسی پرداخت"],["paid","پرداخت‌شده"],["processing","در حال آماده‌سازی"],["shipped","ارسال‌شده"],["delivered","تحویل‌شده"],["cancelled","لغوشده"],["refunded","مرجوع‌شده"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></td><td>{Number(order.item_count || 0).toLocaleString("fa-IR")}</td></tr>)}
         </tbody></table></div>}
+      </section>
+      <section className="admin-panel">
+        <div className="panel-title"><h2>بررسی رسیدهای پرداخت</h2><span className="admin-muted">{receipts.filter(r => r.status === "pending").length.toLocaleString("fa-IR")} رسید در انتظار بررسی</span></div>
+        {receipts.length === 0 ? <p className="admin-empty">هنوز رسیدی ارسال نشده است.</p> : <div className="receipt-admin-list">
+          {receipts.map(receipt => <article className="receipt-admin-card" key={receipt.id}>
+            <div className="receipt-admin-meta">
+              <strong>{receipt.order_number}</strong>
+              <span>{receipt.customer_name} · {receipt.customer_phone}</span>
+              <span>مبلغ سفارش: {money(receipt.total_toman)}</span>
+              <span>وضعیت رسید: {receipt.status === "pending" ? "در انتظار بررسی" : receipt.status === "approved" ? "تأییدشده" : "ردشده"}</span>
+              <span>تاریخ ارسال: {new Date(receipt.created_at * 1000).toLocaleString("fa-IR")}</span>
+              {receipt.review_note && <span>یادداشت: {receipt.review_note}</span>}
+            </div>
+            {receipt.data_base64 && <a className="receipt-image-link" href={`data:${receipt.content_type};base64,${receipt.data_base64}`} target="_blank" rel="noreferrer"><img src={`data:${receipt.content_type};base64,${receipt.data_base64}`} alt={`رسید پرداخت سفارش ${receipt.order_number}`} loading="lazy" /></a>}
+            {receipt.status === "pending" && <div className="receipt-actions">
+              <button className="primary-button" type="button" onClick={() => reviewReceipt(receipt.id, "approved")}>تأیید پرداخت</button>
+              <button className="danger-button" type="button" onClick={() => reviewReceipt(receipt.id, "rejected")}>رد رسید</button>
+            </div>}
+          </article>)}
+        </div>}
       </section>
       <section className="admin-panel">
         <div className="panel-title"><h2>مشتری‌ها</h2><span className="admin-muted">{customers.length.toLocaleString("fa-IR")} حساب</span></div>
