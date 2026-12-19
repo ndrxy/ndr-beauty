@@ -221,6 +221,27 @@ async function handleApi(request, env, url) {
     return json({ ok: true, user });
   }
 
+  if (method === "POST" && pathname === "/api/auth/change-password") {
+    if (!env.DB) return error(503, "پایگاه داده متصل نیست.");
+    const user = await currentUser(request, env);
+    if (!user) return error(401, "برای ادامه وارد حساب شوید.");
+    const body = await readJson(request);
+    if (!body) return error(400, "درخواست نامعتبر است.");
+    const currentPassword = String(body.currentPassword || "");
+    const newPassword = String(body.newPassword || "");
+    if (newPassword.length < 12 || newPassword.length > 128) return error(400, "رمز جدید باید حداقل ۱۲ نویسه باشد.");
+    const account = await env.DB.prepare("SELECT password_hash FROM users WHERE id = ?").bind(user.id).first();
+    if (!account || !(await verifyPassword(currentPassword, account.password_hash))) return error(401, "رمز فعلی صحیح نیست.");
+    const passwordHash = await hashPassword(newPassword);
+    await env.DB.prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")
+      .bind(passwordHash, Math.floor(Date.now() / 1000), user.id).run();
+    const token = cookieValue(request, SESSION_COOKIE);
+    const tokenHash = await sha256(token);
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
+      .bind(user.id, tokenHash).run();
+    return json({ ok: true, message: "رمز عبور با موفقیت تغییر کرد." });
+  }
+
   if (method === "POST" && pathname === "/api/auth/logout") {
     const token = cookieValue(request, SESSION_COOKIE);
     if (token && env.DB) {
