@@ -1237,3 +1237,23 @@ button, .primary-button, .secondary-button, .danger-button { min-height: 42px; }
 .storefront .hero h1{color:var(--builder-accent,#6f5135)}
 .storefront [hidden]{display:none!important}
 @media(max-width:850px){.visual-builder-layout{grid-template-columns:1fr}.visual-builder-preview iframe{height:650px}}
+
+/* Admin products panel: compact stock filters and safe mobile table scrolling */
+.products-panel-title { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.products-panel-title > div:first-child { flex:0 0 auto; }
+.products-panel-title .admin-tabs { display:flex; flex:1 1 260px; justify-content:center; align-items:center; flex-wrap:wrap; gap:7px; margin:0; min-width:0; }
+.products-panel-title .admin-tabs button { padding:9px 11px; font-size:11px; white-space:nowrap; }
+.products-panel-title .products-refresh { flex:0 0 auto; white-space:nowrap; }
+.admin-table-wrap { display:block; width:100%; max-width:100%; overflow-x:auto !important; overflow-y:hidden; -webkit-overflow-scrolling:touch; }
+.admin-table.admin-products-table { width:max-content; min-width:1120px !important; table-layout:auto; }
+.admin-table.admin-products-table th,
+.admin-table.admin-products-table td { white-space:nowrap !important; overflow-wrap:normal !important; word-break:keep-all !important; }
+.admin-table.admin-products-table .table-input { width:110px; min-width:110px; }
+@media (max-width:700px) {
+  .products-panel-title { align-items:flex-start; }
+  .products-panel-title > div:first-child { flex:1 1 auto; }
+  .products-panel-title .admin-tabs { order:3; flex:1 1 100%; justify-content:flex-start; overflow-x:auto; flex-wrap:nowrap; padding:2px 0 7px; }
+  .products-panel-title .admin-tabs button { flex:0 0 auto; }
+  .products-panel-title .products-refresh { order:2; }
+  .admin-table.admin-products-table { min-width:1120px !important; }
+}
