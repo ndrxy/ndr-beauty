@@ -237,6 +237,7 @@ function CustomerAccount() {
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
+  const visibleProducts = productStockTab === "out" ? products.filter(product => Number(product.stock_quantity || 0) <= 0) : productStockTab === "in" ? products.filter(product => Number(product.stock_quantity || 0) > 0) : products;
 
   async function uploadReceipt(event, orderId) {
     const file = event.target.files?.[0];
@@ -291,6 +292,7 @@ function CustomerAccount() {
 function AdminDashboard() {
   const [user, setUser] = useState(null);
   const [products, setProducts] = useState([]);
+  const [productStockTab, setProductStockTab] = useState("all");
   const [selectedProductIds, setSelectedProductIds] = useState([]);
   const [bulkConfig, setBulkConfig] = useState({ scope: "all", category: "", mode: "percent", direction: "increase", amount: "10" });
   const [bulkPreview, setBulkPreview] = useState(null);
@@ -729,9 +731,10 @@ function AdminDashboard() {
         </div>}
       </section>
       <section className="admin-panel">
-        <div className="panel-title"><h2>محصولات فروشگاه</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
-        {products.length === 0 ? <p className="admin-empty">هنوز محصولی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th><input type="checkbox" aria-label="انتخاب همه محصولات قابل مشاهده" checked={products.length>0 && selectedProductIds.length===products.length} onChange={e=>setSelectedProductIds(e.target.checked?products.map(p=>p.id):[])}/></th><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>حداقل خرید</th><th>تصویر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
-          {products.map(product => <tr key={product.id}>
+        <div className="panel-title"><div><h2>محصولات فروشگاه</h2><small className="admin-muted">{visibleProducts.length.toLocaleString("fa-IR")} از {products.length.toLocaleString("fa-IR")} محصول</small></div><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
+        <div className="admin-tabs" role="tablist" aria-label="فیلتر موجودی محصولات"><button type="button" role="tab" aria-selected={productStockTab==="all"} className={productStockTab==="all"?"primary-button":"secondary-button"} onClick={()=>setProductStockTab("all")}>همه محصولات ({products.length.toLocaleString("fa-IR")})</button><button type="button" role="tab" aria-selected={productStockTab==="out"} className={productStockTab==="out"?"primary-button":"secondary-button"} onClick={()=>setProductStockTab("out")}>ناموجود ({products.filter(p=>Number(p.stock_quantity||0)<=0).length.toLocaleString("fa-IR")})</button><button type="button" role="tab" aria-selected={productStockTab==="in"} className={productStockTab==="in"?"primary-button":"secondary-button"} onClick={()=>setProductStockTab("in")}>موجود ({products.filter(p=>Number(p.stock_quantity||0)>0).length.toLocaleString("fa-IR")})</button></div>
+        {visibleProducts.length === 0 ? <p className="admin-empty">{productStockTab==="out"?"محصول ناموجودی ثبت نشده است.":productStockTab==="in"?"محصول موجودی ثبت نشده است.":"هنوز محصولی ثبت نشده است."}</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th><input type="checkbox" aria-label="انتخاب همه محصولات قابل مشاهده" checked={visibleProducts.length>0 && visibleProducts.every(p=>selectedProductIds.includes(p.id))} onChange={e=>setSelectedProductIds(ids=>e.target.checked?[...new Set([...ids,...visibleProducts.map(p=>p.id)])]:ids.filter(id=>!visibleProducts.some(p=>p.id===id)))}/></th><th>محصول</th><th>دسته‌بندی</th><th>قیمت فروش</th><th>قیمت خرید</th><th>قبل از تخفیف</th><th>موجودی</th><th>حداقل خرید</th><th>تصویر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+          {visibleProducts.map(product => <tr key={product.id}>
             <td><input type="checkbox" aria-label={`انتخاب ${product.name}`} checked={selectedProductIds.includes(product.id)} onChange={e=>setSelectedProductIds(ids=>e.target.checked?[...ids,product.id]:ids.filter(id=>id!==product.id))}/></td>
             <td><strong>{product.name}</strong><small>{product.brand || "—"}</small>{product.supplier_url && <small><a href={product.supplier_url} target="_blank" rel="noreferrer">مشاهده منبع تأمین</a></small>}</td>
             <td>{product.category}</td>
