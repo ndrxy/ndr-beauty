@@ -298,6 +298,7 @@ function AdminDashboard() {
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [receipts, setReceipts] = useState([]);
+  const [stockInquiries, setStockInquiries] = useState([]);
   const [importFile, setImportFile] = useState(null);
   const [importBusy, setImportBusy] = useState(false);
   const [importProgress, setImportProgress] = useState("");
@@ -321,19 +322,21 @@ function AdminDashboard() {
       const me = await request("/api/auth/me");
       if (me.user.role !== "admin") throw new Error("دسترسی مدیر لازم است.");
       setUser(me.user);
-      const [data, dashboard, orderData, customerData, settingsData, receiptData] = await Promise.all([
+      const [data, dashboard, orderData, customerData, settingsData, receiptData, inquiryData] = await Promise.all([
         request("/api/admin/products"),
         request("/api/admin/dashboard"),
         request("/api/admin/orders"),
         request("/api/admin/customers"),
         request("/api/admin/settings"),
-        request("/api/admin/receipts")
+        request("/api/admin/receipts"),
+        request("/api/admin/stock-inquiries")
       ]);
       setProducts(data.products || []);
       setStats(dashboard.stats || {});
       setOrders(orderData.orders || []);
       setCustomers(customerData.customers || []);
       setReceipts(receiptData.receipts || []);
+      setStockInquiries(inquiryData.stockInquiries || []);
       setSettings(current => ({ ...current, ...(settingsData.settings || {}) }));
       if (settingsData.settings?.visualBuilder) setBuilderDraft(current => ({ ...current, ...settingsData.settings.visualBuilder }));
     } catch (e) {
@@ -617,6 +620,7 @@ function AdminDashboard() {
           </article>)}
         </div>}
       </section>
+      <section className="admin-panel"><div className="panel-title"><h2>درخواست‌های استعلام موجودی</h2><span>{stockInquiries.filter(x=>x.status==="pending").length.toLocaleString("fa-IR")} درخواست جدید</span></div>{stockInquiries.length===0?<p className="admin-empty">درخواستی ثبت نشده است.</p>:<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>محصول</th><th>نام</th><th>موبایل</th><th>پیام</th><th>وضعیت</th><th>اقدام</th></tr></thead><tbody>{stockInquiries.map(item=><tr key={item.id}><td>{item.product_name}</td><td>{item.customer_name}</td><td>{item.customer_phone}</td><td>{item.message||"—"}</td><td>{item.status==="pending"?"در انتظار بررسی":"بررسی‌شده"}</td><td>{item.status==="pending"&&<button className="primary-button" type="button" onClick={async()=>{try{await request("/api/admin/stock-inquiries/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:"reviewed"})});await load();}catch(e){setError(e.message);}}}>بررسی شد</button>}</td></tr>)}</tbody></table></div>}</section>
       <section className="admin-panel">
         <div className="panel-title"><h2>آخرین سفارش‌ها</h2><button className="secondary-button" onClick={load}>به‌روزرسانی</button></div>
         {orders.length === 0 ? <p className="admin-empty">هنوز سفارشی ثبت نشده است.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>شماره سفارش</th><th>مشتری</th><th>تلفن</th><th>نشانی ارسال</th><th>مبلغ</th><th>وضعیت</th><th>تعداد اقلام</th></tr></thead><tbody>
@@ -808,6 +812,9 @@ function Storefront() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [inquiry, setInquiry] = useState({productName:"",customerName:"",customerPhone:"",message:""});
+  const [inquiryBusy, setInquiryBusy] = useState(false);
+  const [inquiryResult, setInquiryResult] = useState("");
 
   useEffect(() => {
     const receive=e=>{if(e.origin===window.location.origin&&e.data?.type==="ndr-visual-builder-preview")applyVisualBuilder(e.data.settings||{});};
@@ -890,6 +897,8 @@ function Storefront() {
     } catch (e) { setReceiptError(e.message); }
     finally { setReceiptBusy(false); event.target.value = ""; }
   }
+
+  async function sendInquiry(event) { event.preventDefault(); setInquiryBusy(true); setInquiryResult(""); try { await request("/api/stock-inquiries",{method:"POST",body:JSON.stringify(inquiry)}); setInquiryResult("درخواست ثبت شد؛ پس از بررسی با شما تماس می‌گیریم."); setInquiry({productName:"",customerName:"",customerPhone:"",message:""}); } catch(e) { setInquiryResult(e.message); } finally { setInquiryBusy(false); } }
 
   async function submitOrder(event) {
     event.preventDefault();
@@ -1004,6 +1013,7 @@ function Storefront() {
       {!loading && filteredProducts.length === 0 && <p className="empty-products">هنوز محصولی در این دسته ثبت نشده است.</p>}
     </section>}
     {isHomePage && <section className="promo"><div><span className="eyebrow">A LITTLE MORE BEAUTY</span><h2>زیبایی، یک حس خوب روزانه است.</h2><p>مجموعه محصولات NDR BEAUTY را کشف کن.</p><a href="#products" className="primary-button">خرید و مشاهده محصولات</a></div></section>}
+    <section className="admin-panel" id="stock-inquiry"><h2>استعلام موجودی محصول</h2><p>برای بررسی موجودی محصول ناموجود، درخواست خود را ارسال کنید.</p><form className="product-form" onSubmit={sendInquiry}><label>نام محصول<input required minLength="2" maxLength="180" value={inquiry.productName} onChange={e=>setInquiry(v=>({...v,productName:e.target.value}))}/></label><label>نام شما<input required minLength="2" maxLength="100" value={inquiry.customerName} onChange={e=>setInquiry(v=>({...v,customerName:e.target.value}))}/></label><label>شماره موبایل<input required type="tel" pattern="09[0-9]{9}" placeholder="09xxxxxxxxx" value={inquiry.customerPhone} onChange={e=>setInquiry(v=>({...v,customerPhone:e.target.value}))}/></label><label className="wide-field">توضیحات<textarea rows="2" maxLength="500" value={inquiry.message} onChange={e=>setInquiry(v=>({...v,message:e.target.value}))}/></label>{inquiryResult&&<p role="status">{inquiryResult}</p>}<button className="primary-button" disabled={inquiryBusy}>{inquiryBusy?"در حال ارسال...":"ارسال درخواست"}</button></form></section>
     <section className="about-section" id="about"><span className="eyebrow">ABOUT NDR BEAUTY</span><h2>زیبایی، با انتخابی هوشمندانه</h2><p>در NDR BEAUTY تلاش می‌کنیم تجربه‌ای ساده، دلنشین و متفاوت از انتخاب محصولات زیبایی ارائه دهیم.</p></section>
     <footer id="contact"><div><strong className="footer-brand">NDR BEAUTY</strong><p>زیبایی، با انتخابی هوشمندانه</p></div><div className="footer-links"><a href="#products">محصولات</a><a href="#about">درباره ما</a><a href="#contact">تماس با ما</a><a href="/ahoraxy">مدیریت</a></div><span>© تمامی حقوق محفوظ است.</span></footer>
   </main>;
