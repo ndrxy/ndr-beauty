@@ -724,6 +724,12 @@ a {
 .secondary-button, .danger-button { padding: 9px 13px; border: 1px solid #dccbaa; background: #f3ebdd; color: #594a35; border-radius: 4px; cursor: pointer; font-size: 11px; }
 .danger-button { background: #fff0ed; color: #9a3030; border-color: #efc9c1; }
 .admin-table-wrap { overflow-x: auto; }
+.admin-tabs { display:flex; flex-wrap:wrap; gap:9px; margin:16px 0; }
+.admin-tabs button { min-height:40px; white-space:nowrap; }
+.admin-table-wrap { overflow-x:auto; max-width:100%; overscroll-behavior-inline:contain; -webkit-overflow-scrolling:touch; }
+.admin-products-table { min-width:1120px; table-layout:auto; }
+.admin-products-table th, .admin-products-table td { white-space:nowrap; overflow-wrap:normal; }
+.admin-products-table td:first-of-type, .admin-products-table th:first-of-type { width:42px; }
 .admin-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 700px; }
 .admin-table th, .admin-table td { padding: 13px 10px; text-align: right; border-bottom: 1px solid #eee8dd; }
 .admin-table th { color: #85745a; font-weight: 600; background: #faf7f1; }
