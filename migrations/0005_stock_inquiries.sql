@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS stock_inquiries (id TEXT PRIMARY KEY, product_name TEXT NOT NULL, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','reviewed')), created_at INTEGER NOT NULL, reviewed_at INTEGER);
+CREATE INDEX IF NOT EXISTS idx_stock_inquiries_status_created ON stock_inquiries(status,created_at);
