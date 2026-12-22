@@ -237,7 +237,6 @@ function CustomerAccount() {
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
-  const visibleProducts = productStockTab === "out" ? products.filter(product => Number(product.stock_quantity || 0) <= 0) : productStockTab === "in" ? products.filter(product => Number(product.stock_quantity || 0) > 0) : products;
 
   async function uploadReceipt(event, orderId) {
     const file = event.target.files?.[0];
@@ -347,6 +346,7 @@ function AdminDashboard() {
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
+  const visibleProducts = productStockTab === "out" ? products.filter(product => Number(product.stock_quantity || 0) <= 0) : productStockTab === "in" ? products.filter(product => Number(product.stock_quantity || 0) > 0) : products;
 
   async function syncSupplierCatalogue() {
     if (supplierSyncBusy) return;
