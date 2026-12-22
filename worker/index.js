@@ -470,6 +470,17 @@ async function handleApi(request, env, url) {
     return json({ ok: true, order, items: items.results || [] });
   }
 
+  if (method === "POST" && pathname === "/api/stock-inquiries") {
+    const body = await readJson(request);
+    const productName = String(body?.productName || "").trim().slice(0,180);
+    const customerName = String(body?.customerName || "").trim().slice(0,100);
+    const customerPhone = String(body?.customerPhone || "").trim();
+    const message = String(body?.message || "").trim().slice(0,500);
+    if (productName.length<2 || customerName.length<2 || !/^09[0-9]{9}$/.test(customerPhone)) return error(400,"اطلاعات درخواست معتبر نیست.");
+    const id=randomToken().slice(0,24), now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("INSERT INTO stock_inquiries (id,product_name,customer_name,customer_phone,message,status,created_at) VALUES (?,?,?,?,?,'pending',?)").bind(id,productName,customerName,customerPhone,message,now).run();
+    return json({ok:true,id});
+  }
   const productMatch = pathname.match(new RegExp("^/api/admin/products/([^/]+)$"));
   const orderMatch = pathname.match(new RegExp("^/api/admin/orders/([^/]+)$"));
   const knownAdminRoute =
@@ -479,6 +490,8 @@ async function handleApi(request, env, url) {
     pathname === "/api/admin/customers" ||
     pathname === "/api/admin/settings" ||
     pathname === "/api/admin/receipts" ||
+    pathname === "/api/admin/stock-inquiries" ||
+    Boolean(pathname.match(new RegExp("^/api/admin/stock-inquiries/([^/]+)$"))) ||
     pathname === "/api/admin/pricing-bulk" ||
     Boolean(pathname.match(new RegExp("^/api/admin/receipts/([^/]+)/image$"))) ||
     Boolean(pathname.match(new RegExp("^/api/admin/receipts/([^/]+)$"))) ||
@@ -489,6 +502,12 @@ async function handleApi(request, env, url) {
   const adminUser = await currentUser(request, env);
   if (!adminUser || adminUser.role !== "admin") return error(403, "دسترسی مدیر لازم است.");
 
+  if (method === "GET" && pathname === "/api/admin/stock-inquiries") {
+    const result=await env.DB.prepare("SELECT id,product_name,customer_name,customer_phone,message,status,created_at FROM stock_inquiries ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END,created_at DESC LIMIT 300").all();
+    return json({ok:true,stockInquiries:result.results||[]});
+  }
+  const inquiryMatch=pathname.match(new RegExp("^/api/admin/stock-inquiries/([^/]+)$"));
+  if(method==="PATCH" && inquiryMatch){const body=await readJson(request);if(body?.status!=="reviewed")return error(400,"وضعیت معتبر نیست.");const result=await env.DB.prepare("UPDATE stock_inquiries SET status='reviewed',reviewed_at=? WHERE id=? AND status='pending'").bind(Math.floor(Date.now()/1000),decodeURIComponent(inquiryMatch[1])).run();if(!result.meta.changes)return error(404,"درخواست پیدا نشد.");return json({ok:true});}
   const adminReceiptImageMatch = pathname.match(new RegExp("^/api/admin/receipts/([^/]+)/image$"));
   if (method === "GET" && adminReceiptImageMatch) {
     const receipt = await env.DB.prepare(
